@@ -1,0 +1,132 @@
+import { NotFoundError } from '../../common/errors';
+import { env } from '../../config/env';
+import { emailService } from '../../integrations/email/email.service';
+import {
+  toPublicDemoItemDto,
+  toPublicSkillCategoriesDto,
+  toPublicTrainerCardDto,
+  toPublicTrainerDetailDto,
+} from './public.mapper';
+import { publicRepository } from './public.repository';
+import { ContactInquiryInput, PublicDemosFilter, PublicTrainersFilter } from './public.types';
+import { ContactInquiryResponseDto, PublicTrainerCardDto } from './public.dto';
+
+function matchesCityOrLocation(card: PublicTrainerCardDto, needle: string): boolean {
+  const q = needle.trim().toLowerCase();
+  const candidates = [
+    card.city,
+    card.state,
+    card.country,
+    ...card.offlineCities,
+    ...card.preferredLocations,
+  ]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => v.toLowerCase());
+
+  return candidates.some((c) => c.includes(q));
+}
+
+function matchesLanguage(card: PublicTrainerCardDto, languageNeedle: string): boolean {
+  const q = languageNeedle.trim().toLowerCase();
+  return card.languages.some((lang) => lang.toLowerCase().includes(q));
+}
+
+function sortCards(cards: PublicTrainerCardDto[], sort: PublicTrainersFilter['sort']): PublicTrainerCardDto[] {
+  const sorted = [...cards];
+  switch (sort) {
+    case 'experience_desc':
+      sorted.sort((a, b) => b.experienceYears - a.experienceYears);
+      break;
+    case 'rating_desc':
+      sorted.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.reviewCount - a.reviewCount);
+      break;
+    case 'price_asc':
+      sorted.sort((a, b) => (a.startingPrice ?? Number.MAX_SAFE_INTEGER) - (b.startingPrice ?? Number.MAX_SAFE_INTEGER));
+      break;
+    case 'price_desc':
+      sorted.sort((a, b) => (b.startingPrice ?? -1) - (a.startingPrice ?? -1));
+      break;
+    case 'relevance':
+    default:
+      sorted.sort((a, b) => {
+        const scoreA = (a.hasApprovedDemo ? 10 : 0) + (a.rating ?? 0) + a.upcomingSlotCount * 0.25 + a.experienceYears * 0.2;
+        const scoreB = (b.hasApprovedDemo ? 10 : 0) + (b.rating ?? 0) + b.upcomingSlotCount * 0.25 + b.experienceYears * 0.2;
+        return scoreB - scoreA;
+      });
+      break;
+  }
+  return sorted;
+}
+
+export const publicService = {
+  async listTrainers(filter: PublicTrainersFilter) {
+    const rawRecords = await publicRepository.findPublishedTrainers(filter);
+    let cards = rawRecords.map(toPublicTrainerCardDto);
+
+    const cityNeedle = filter.city || filter.location;
+    if (cityNeedle) {
+      cards = cards.filter((c) => matchesCityOrLocation(c, cityNeedle));
+    }
+
+    if (filter.language) {
+      cards = cards.filter((c) => matchesLanguage(c, filter.language!));
+    }
+
+    if (filter.minRating !== undefined && filter.minRating > 0) {
+      cards = cards.filter((c) => c.rating !== null && c.rating >= filter.minRating!);
+    }
+
+    cards = sortCards(cards, filter.sort);
+
+    const total = cards.length;
+    const start = (filter.page - 1) * filter.limit;
+    const items = cards.slice(start, start + filter.limit);
+
+    return { items, total };
+  },
+
+  async getTrainerDetail(id: string) {
+    const record = await publicRepository.findPublishedTrainerById(id);
+    if (!record) {
+      throw new NotFoundError('Published trainer not found');
+    }
+    return toPublicTrainerDetailDto(record);
+  },
+
+  async listDemos(filter: PublicDemosFilter) {
+    const { items, total } = await publicRepository.findApprovedPublicDemos(filter);
+    return {
+      items: items.map(toPublicDemoItemDto),
+      total,
+    };
+  },
+
+  async listSkills() {
+    const categories = await publicRepository.findPublicSkillsWithCounts();
+    return toPublicSkillCategoriesDto(categories);
+  },
+
+  async submitContact(input: ContactInquiryInput): Promise<ContactInquiryResponseDto> {
+    const created = await publicRepository.createContactInquiry(input);
+
+    if (env.EMAIL_FROM) {
+      await emailService
+        .send({
+          to: env.EMAIL_FROM,
+          subject: `[Find My Trainer Inquiry] ${input.subject}`,
+          html: `<p><strong>From:</strong> ${input.name} (${input.email})${input.phone ? ` • ${input.phone}` : ''}</p><p><strong>Subject:</strong> ${input.subject}</p><p>${input.message}</p>`,
+          text: `From: ${input.name} (${input.email})${input.phone ? ` | ${input.phone}` : ''}\nSubject: ${input.subject}\n\n${input.message}`,
+        })
+        .catch(() => undefined);
+    }
+
+    return {
+      id: created.id,
+      name: created.name,
+      email: created.email,
+      subject: created.subject,
+      status: created.status,
+      createdAt: created.createdAt.toISOString(),
+    };
+  },
+};

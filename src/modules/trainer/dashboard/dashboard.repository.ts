@@ -1,0 +1,110 @@
+import { ApprovalStatus, SlotStatus } from '@prisma/client';
+import { parseUtcDateOnly } from '../../../common/utils/timezone.utils';
+import { recalculateProfileCompletion } from '../trainer.shared';
+import { TrainerDashboardPrismaModels } from './dashboard.model';
+import { TrainerDashboardSummaryRecord } from './dashboard.types';
+
+export const trainerDashboardRepository = {
+  async findSummaryByUserId(userId: string): Promise<TrainerDashboardSummaryRecord | null> {
+    const profile = await TrainerDashboardPrismaModels.trainerProfile.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        accountStatus: true,
+        accountReviewNotes: true,
+        profileApprovalStatus: true,
+        profileReviewNotes: true,
+        isPublished: true,
+        profileCompletionPct: true,
+        city: true,
+        country: true,
+        headline: true,
+        bio: true,
+        photoUrl: true,
+        languages: true,
+        primaryExpertise: true,
+        _count: {
+          select: { experiences: true, certifications: true, documents: true },
+        },
+      },
+    });
+    if (!profile) return null;
+
+    const todayDate = parseUtcDateOnly(new Date().toISOString().slice(0, 10));
+    const [
+      profileCompletionPct,
+      totalSkills,
+      approvedDemos,
+      pendingDemos,
+      rejectedDemos,
+      modeSetting,
+      activeOfferingsCount,
+      activeRulesCount,
+      upcomingSlotsCount,
+    ] = await Promise.all([
+      recalculateProfileCompletion(profile.id),
+      TrainerDashboardPrismaModels.trainerSkill.count({ where: { trainerProfileId: profile.id } }),
+      TrainerDashboardPrismaModels.skillDemoVideo.count({
+        where: { trainerSkill: { trainerProfileId: profile.id }, reviewStatus: ApprovalStatus.APPROVED },
+      }),
+      TrainerDashboardPrismaModels.skillDemoVideo.count({
+        where: { trainerSkill: { trainerProfileId: profile.id }, reviewStatus: ApprovalStatus.PENDING },
+      }),
+      TrainerDashboardPrismaModels.skillDemoVideo.count({
+        where: { trainerSkill: { trainerProfileId: profile.id }, reviewStatus: ApprovalStatus.REJECTED },
+      }),
+      TrainerDashboardPrismaModels.trainerModeSetting.findUnique({
+        where: { trainerProfileId: profile.id },
+        select: { onlineEnabled: true, offlineEnabled: true },
+      }),
+      TrainerDashboardPrismaModels.trainingOffering.count({
+        where: { trainerProfileId: profile.id, isActive: true },
+      }),
+      TrainerDashboardPrismaModels.trainerAvailability.count({
+        where: { trainerProfileId: profile.id, isActive: true },
+      }),
+      TrainerDashboardPrismaModels.availabilitySlot.count({
+        where: {
+          trainerProfileId: profile.id,
+          status: SlotStatus.AVAILABLE,
+          slotDate: { gte: todayDate },
+        },
+      }),
+    ]);
+
+    const profileDetailsComplete = Boolean(
+      profile.photoUrl &&
+        profile.headline &&
+        profile.headline.trim().length >= 5 &&
+        profile.bio &&
+        profile.bio.trim().length >= 20 &&
+        profile.city &&
+        profile.country &&
+        profile.languages.length > 0 &&
+        profile._count.experiences > 0 &&
+        (profile._count.certifications > 0 || profile._count.documents > 0),
+    );
+
+    return {
+      accountStatus: profile.accountStatus,
+      accountReviewNotes: profile.accountReviewNotes,
+      profileApprovalStatus: profile.profileApprovalStatus,
+      profileReviewNotes: profile.profileReviewNotes,
+      isPublished: profile.isPublished,
+      profileCompletionPct,
+      city: profile.city,
+      primaryExpertise: profile.primaryExpertise,
+      totalSkills,
+      approvedDemos,
+      pendingDemos,
+      rejectedDemos,
+      modesConfigured: Boolean(modeSetting),
+      onlineEnabled: modeSetting?.onlineEnabled ?? false,
+      offlineEnabled: modeSetting?.offlineEnabled ?? false,
+      activeOfferingsCount,
+      activeRulesCount,
+      upcomingSlotsCount,
+      profileDetailsComplete,
+    };
+  },
+};

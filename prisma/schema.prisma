@@ -1,0 +1,1048 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS (PHASE 1 + PHASE 2)
+// ==========================================
+
+enum RoleCode {
+  ADMIN
+  TRAINER
+  APPLICANT
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum TrainerAccountStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  MORE_INFO_REQUIRED
+  SUSPENDED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ProficiencyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum ApplicantType {
+  STUDENT
+  CORPORATE
+}
+
+// ==========================================
+// ENUMS (PHASE 3)
+// ==========================================
+
+enum TrainingMode {
+  ONLINE
+  OFFLINE
+}
+
+enum TrainingType {
+  ONE_TO_ONE
+  SMALL_BATCH
+  GROUP
+  CORPORATE
+}
+
+enum DayOfWeek {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+  SUN
+}
+
+enum SlotStatus {
+  AVAILABLE
+  FULL
+  BLOCKED
+}
+
+// ==========================================
+// ENUMS (PHASE 5)
+// ==========================================
+
+enum BookingStatus {
+  REQUESTED
+  UNDER_ADMIN_REVIEW
+  ASSIGNED_TO_TRAINER
+  ACCEPTED_BY_TRAINER
+  REJECTED_BY_TRAINER
+  ALTERNATIVE_TRAINER_ASSIGNED
+  RESCHEDULE_REQUESTED
+  PENDING_ADMIN_CONFIRMATION
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum BookingAssignmentStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum NotificationType {
+  BOOKING_SUBMITTED
+  BOOKING_UNDER_REVIEW
+  BOOKING_ASSIGNED
+  TRAINER_ACCEPTED
+  TRAINER_REJECTED
+  ALTERNATIVE_TIMING_SUGGESTED
+  ALTERNATIVE_TRAINER_PROPOSED
+  BOOKING_CONFIRMED
+  RESCHEDULE_REQUESTED
+  RESCHEDULE_DECIDED
+  BOOKING_CANCELLED
+  BOOKING_COMPLETED
+  BOOKING_MESSAGE
+  CORPORATE_REQUEST_SUBMITTED
+  CORPORATE_INQUIRY_FORWARDED
+  CORPORATE_QUOTATION_SENT
+  CORPORATE_QUOTATION_DECIDED
+  CORPORATE_BOOKING_CONFIRMED
+  GENERAL
+}
+
+enum CorporateDeliveryMode {
+  ONLINE
+  ONSITE
+  HYBRID
+}
+
+enum CorporateRequestStatus {
+  SUBMITTED
+  SHORTLISTING
+  QUOTED
+  PROPOSAL_ACCEPTED
+  PROPOSAL_DECLINED
+  BOOKING_CONFIRMED
+  CANCELLED
+}
+
+enum CorporateShortlistStatus {
+  SHORTLISTED
+  INQUIRY_SENT
+  TRAINER_AVAILABLE
+  TRAINER_DECLINED
+  SELECTED
+}
+
+enum CorporateQuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum BookingMessageChannel {
+  APPLICANT_ADMIN
+  TRAINER_ADMIN
+}
+
+// ==========================================
+// 1. AUTHENTICATION, USERS & RBAC
+// ==========================================
+
+model User {
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String     @unique
+  passwordHash    String     @map("password_hash")
+  fullName        String     @map("full_name")
+  phone           String?
+  status          UserStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  lastLoginAt     DateTime?  @map("last_login_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  userRoles               UserRole[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  trainerProfile          TrainerProfile?
+  applicantProfile        ApplicantProfile?
+  trainerReviews          TrainerReview[]          @relation("ApplicantReviews")
+  adminAuditLogs          AdminAuditLog[]          @relation("AdminActor")
+  applicantBookings       Booking[]                @relation("ApplicantBookings")
+  bookingAssignmentsMade  BookingAssignment[]      @relation("BookingAssigners")
+  bookingConfirmations    BookingConfirmation[]    @relation("BookingConfirmers")
+  bookingParticipants     BookingParticipant[]     @relation("ParticipantUsers")
+  bookingStatusActions    BookingStatusHistory[]   @relation("BookingHistoryActors")
+  bookingMessages         BookingMessage[]         @relation("BookingMessageSenders")
+  notifications           Notification[]           @relation("UserNotifications")
+  corporateClients        CorporateClient[]
+  corporateRequests       CorporateTrainingRequest[] @relation("CorporateApplicantRequests")
+  corporateQuotationsSent CorporateQuotation[]       @relation("CorporateQuotationCreators")
+
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        RoleCode @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(true) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  module      String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid()) @db.Uuid
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  tokenFamily      String    @map("token_family")
+  userAgent        String?   @map("user_agent")
+  ipAddress        String?   @map("ip_address")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenFamily])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ==========================================
+// 2. TRAINER ONBOARDING, PROFILE, SKILLS & DEMOS (PHASE 2)
+// ==========================================
+
+model TrainerProfile {
+  id                    String               @id @default(uuid()) @db.Uuid
+  userId                String               @unique @map("user_id") @db.Uuid
+  headline              String?
+  bio                   String?
+  primaryExpertise      String?              @map("primary_expertise")
+  totalExperienceYears  Decimal              @default(0) @map("total_experience_years") @db.Decimal(4, 1)
+  photoUrl              String?              @map("photo_url")
+  city                  String?
+  state                 String?
+  country               String?
+  languages             String[]             @default([])
+  accountStatus         TrainerAccountStatus @default(PENDING_APPROVAL) @map("account_status")
+  accountReviewNotes    String?              @map("account_review_notes")
+  profileApprovalStatus ApprovalStatus       @default(PENDING) @map("profile_approval_status")
+  profileReviewNotes    String?              @map("profile_review_notes")
+  isPublished           Boolean              @default(false) @map("is_published")
+  publishedAt           DateTime?            @map("published_at")
+  profileCompletionPct  Int                  @default(0) @map("profile_completion_pct")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills            TrainerSkill[]
+  experiences       TrainerExperience[]
+  certifications    TrainerCertification[]
+  documents         TrainerDocument[]
+  modeSetting       TrainerModeSetting?
+  offerings         TrainingOffering[]
+  availabilityRules TrainerAvailability[]
+  blockedDates      TrainerBlockedDate[]
+  availabilitySlots AvailabilitySlot[]
+  reviews           TrainerReview[]
+  requestedBookings Booking[]              @relation("RequestedBookings")
+  assignedBookings  Booking[]              @relation("AssignedBookings")
+  bookingAssignments BookingAssignment[]
+  bookingResponses  BookingResponse[]
+  corporateShortlists CorporateTrainerShortlist[]
+  corporateBookings   CorporateTrainingRequest[]  @relation("FinalCorporateTrainer")
+
+  @@index([accountStatus, profileApprovalStatus, isPublished])
+  @@index([city, country])
+  @@map("trainer_profiles")
+}
+
+model SkillCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  skills Skill[]
+
+  @@map("skill_categories")
+}
+
+model Skill {
+  id         String   @id @default(uuid()) @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  name       String   @unique
+  slug       String   @unique
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  category      SkillCategory  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  trainerSkills TrainerSkill[]
+
+  @@index([categoryId])
+  @@map("skills")
+}
+
+model TrainerSkill {
+  id               String           @id @default(uuid()) @db.Uuid
+  trainerProfileId String           @map("trainer_profile_id") @db.Uuid
+  skillId          String           @map("skill_id") @db.Uuid
+  proficiencyLevel ProficiencyLevel @map("proficiency_level")
+  yearsExperience  Decimal          @map("years_experience") @db.Decimal(4, 1)
+  description      String?
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  trainerProfile    TrainerProfile        @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+  skill             Skill                 @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  demoVideos        SkillDemoVideo[]
+  offerings         TrainingOffering[]
+  availabilityRules TrainerAvailability[]
+  availabilitySlots AvailabilitySlot[]
+  bookings          Booking[]
+
+  @@unique([trainerProfileId, skillId])
+  @@map("trainer_skills")
+}
+
+model SkillDemoVideo {
+  id              String         @id @default(uuid()) @db.Uuid
+  trainerSkillId  String         @map("trainer_skill_id") @db.Uuid
+  title           String
+  description     String?
+  videoUrl        String         @map("video_url")
+  storageKey      String?        @map("storage_key")
+  durationSeconds Int?           @map("duration_seconds")
+  reviewStatus    ApprovalStatus @default(PENDING) @map("review_status")
+  reviewNotes     String?        @map("review_notes")
+  reviewedAt      DateTime?      @map("reviewed_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  trainerSkill TrainerSkill @relation(fields: [trainerSkillId], references: [id], onDelete: Cascade)
+
+  @@index([trainerSkillId, reviewStatus])
+  @@map("skill_demo_videos")
+}
+
+model TrainerExperience {
+  id               String    @id @default(uuid()) @db.Uuid
+  trainerProfileId String    @map("trainer_profile_id") @db.Uuid
+  organization     String
+  roleTitle        String    @map("role_title")
+  startDate        DateTime  @map("start_date")
+  endDate          DateTime? @map("end_date")
+  isCurrent        Boolean   @default(false) @map("is_current")
+  description      String?
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([trainerProfileId])
+  @@map("trainer_experience")
+}
+
+model TrainerCertification {
+  id                 String    @id @default(uuid()) @db.Uuid
+  trainerProfileId   String    @map("trainer_profile_id") @db.Uuid
+  title              String
+  issuingBody        String    @map("issuing_body")
+  issueDate          DateTime? @map("issue_date")
+  expiryDate         DateTime? @map("expiry_date")
+  credentialId       String?   @map("credential_id")
+  certificateFileUrl String?   @map("certificate_file_url")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([trainerProfileId])
+  @@map("trainer_certifications")
+}
+
+model TrainerDocument {
+  id               String         @id @default(uuid()) @db.Uuid
+  trainerProfileId String         @map("trainer_profile_id") @db.Uuid
+  documentType     String         @map("document_type")
+  fileName         String         @map("file_name")
+  fileUrl          String         @map("file_url")
+  storageKey       String?        @map("storage_key")
+  reviewStatus     ApprovalStatus @default(PENDING) @map("review_status")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([trainerProfileId])
+  @@map("trainer_documents")
+}
+
+// ==========================================
+// 3. APPLICANT PROFILE
+// ==========================================
+
+model ApplicantProfile {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @unique @map("user_id") @db.Uuid
+  applicantType    ApplicantType @default(STUDENT) @map("applicant_type")
+  city             String?
+  state            String?
+  country          String?
+  organizationName String?       @map("organization_name")
+  educationOrRole  String?       @map("education_or_role")
+  preferredMode    TrainingMode? @map("preferred_mode")
+  bio              String?
+  learningGoals    String?       @map("learning_goals")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("applicant_profiles")
+}
+
+// ==========================================
+// 4. ADMIN SETTINGS & AUDIT LOGS
+// ==========================================
+
+model PlatformSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+model AdminAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  adminUserId  String   @map("admin_user_id") @db.Uuid
+  action       String
+  targetEntity String   @map("target_entity")
+  targetId     String?  @map("target_id")
+  metadata     Json?
+  ipAddress    String?  @map("ip_address")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  adminUser User @relation("AdminActor", fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([adminUserId])
+  @@index([targetEntity, targetId])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+// ==========================================
+// 5. TRAINING MODES, OFFERINGS & AVAILABILITY (PHASE 3)
+// ==========================================
+
+model TrainerModeSetting {
+  id                  String   @id @default(uuid()) @db.Uuid
+  trainerProfileId    String   @unique @map("trainer_profile_id") @db.Uuid
+  onlineEnabled       Boolean  @default(true) @map("online_enabled")
+  onlinePlatforms     String[] @default([]) @map("online_platforms")
+  onlineTimingNotes   String?  @map("online_timing_notes")
+  primaryTimeZone     String   @default("Asia/Kolkata") @map("primary_time_zone")
+  offlineEnabled      Boolean  @default(false) @map("offline_enabled")
+  offlineCity         String?  @map("offline_city")
+  offlineCities       String[] @default([]) @map("offline_cities")
+  preferredLocations  String[] @default([]) @map("preferred_locations")
+  travelAvailable     Boolean  @default(false) @map("travel_available")
+  maxTravelDistanceKm Int?     @map("max_travel_distance_km")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+
+  @@map("trainer_mode_settings")
+}
+
+model TrainingOffering {
+  id                  String       @id @default(uuid()) @db.Uuid
+  trainerProfileId    String       @map("trainer_profile_id") @db.Uuid
+  trainerSkillId      String       @map("trainer_skill_id") @db.Uuid
+  trainingMode        TrainingMode @map("training_mode")
+  trainingType        TrainingType @map("training_type")
+  title               String
+  description         String?
+  courseDurationValue Int          @default(4) @map("course_duration_value")
+  courseDurationUnit  String       @default("WEEKS") @map("course_duration_unit")
+  totalSessions       Int          @default(1) @map("total_sessions")
+  price               Decimal      @db.Decimal(10, 2)
+  adminDisplayPrice   Decimal?     @map("admin_display_price") @db.Decimal(10, 2)
+  currency            String       @default("INR")
+  minBatchSize        Int          @default(1) @map("min_batch_size")
+  maxBatchSize        Int          @default(1) @map("max_batch_size")
+  isActive            Boolean      @default(true) @map("is_active")
+  complianceNotes     String?      @map("compliance_notes")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
+
+  trainerProfile    TrainerProfile        @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+  trainerSkill      TrainerSkill          @relation(fields: [trainerSkillId], references: [id], onDelete: Cascade)
+  availabilityRules TrainerAvailability[]
+  availabilitySlots AvailabilitySlot[]
+  batchGroups       BatchGroup[]
+  bookings          Booking[]
+
+  @@index([trainerProfileId, isActive])
+  @@index([trainerSkillId, trainingMode, trainingType])
+  @@map("training_offerings")
+}
+
+model TrainerAvailability {
+  id                     String       @id @default(uuid()) @db.Uuid
+  trainerProfileId       String       @map("trainer_profile_id") @db.Uuid
+  trainerSkillId         String       @map("trainer_skill_id") @db.Uuid
+  trainingOfferingId     String?      @map("training_offering_id") @db.Uuid
+  trainingMode           TrainingMode @map("training_mode")
+  daysOfWeek             DayOfWeek[]  @map("days_of_week")
+  startTime              String       @map("start_time")
+  endTime                String       @map("end_time")
+  timeZone               String       @default("Asia/Kolkata") @map("time_zone")
+  sessionDurationMinutes Int          @default(60) @map("session_duration_minutes")
+  capacity               Int          @default(1)
+  effectiveStartDate     DateTime     @map("effective_start_date") @db.Date
+  effectiveEndDate       DateTime     @map("effective_end_date") @db.Date
+  isActive               Boolean      @default(true) @map("is_active")
+  notes                  String?
+  createdAt              DateTime     @default(now()) @map("created_at")
+  updatedAt              DateTime     @updatedAt @map("updated_at")
+
+  trainerProfile    TrainerProfile     @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+  trainerSkill      TrainerSkill       @relation(fields: [trainerSkillId], references: [id], onDelete: Cascade)
+  trainingOffering  TrainingOffering?  @relation(fields: [trainingOfferingId], references: [id], onDelete: SetNull)
+  availabilitySlots AvailabilitySlot[]
+
+  @@index([trainerProfileId, isActive])
+  @@index([trainerSkillId, trainingMode])
+  @@map("trainer_availability")
+}
+
+model TrainerBlockedDate {
+  id               String   @id @default(uuid()) @db.Uuid
+  trainerProfileId String   @map("trainer_profile_id") @db.Uuid
+  startDate        DateTime @map("start_date") @db.Date
+  endDate          DateTime @map("end_date") @db.Date
+  allDay           Boolean  @default(true) @map("all_day")
+  startTime        String?  @map("start_time")
+  endTime          String?  @map("end_time")
+  reason           String?
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([trainerProfileId, startDate, endDate])
+  @@map("trainer_blocked_dates")
+}
+
+model AvailabilitySlot {
+  id                 String       @id @default(uuid()) @db.Uuid
+  trainerProfileId   String       @map("trainer_profile_id") @db.Uuid
+  availabilityRuleId String       @map("availability_rule_id") @db.Uuid
+  trainerSkillId     String       @map("trainer_skill_id") @db.Uuid
+  trainingOfferingId String?      @map("training_offering_id") @db.Uuid
+  trainingMode       TrainingMode @map("training_mode")
+  slotDate           DateTime     @map("slot_date") @db.Date
+  startTime          String       @map("start_time")
+  endTime            String       @map("end_time")
+  startUtc           DateTime     @map("start_utc")
+  endUtc             DateTime     @map("end_utc")
+  timeZone           String       @map("time_zone")
+  totalCapacity      Int          @default(1) @map("total_capacity")
+  bookedSeats        Int          @default(0) @map("booked_seats")
+  status             SlotStatus   @default(AVAILABLE)
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  trainerProfile   TrainerProfile      @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+  availabilityRule TrainerAvailability @relation(fields: [availabilityRuleId], references: [id], onDelete: Cascade)
+  trainerSkill     TrainerSkill        @relation(fields: [trainerSkillId], references: [id], onDelete: Cascade)
+  trainingOffering TrainingOffering?   @relation(fields: [trainingOfferingId], references: [id], onDelete: SetNull)
+  batchGroups      BatchGroup[]
+  bookings         Booking[]
+  confirmations    BookingConfirmation[]
+
+  @@index([trainerProfileId, slotDate, status])
+  @@index([availabilityRuleId, slotDate])
+  @@map("availability_slots")
+}
+
+model BatchGroup {
+  id                 String       @id @default(uuid()) @db.Uuid
+  trainingOfferingId String       @map("training_offering_id") @db.Uuid
+  availabilitySlotId String?      @map("availability_slot_id") @db.Uuid
+  name               String
+  trainingMode       TrainingMode @map("training_mode")
+  trainingType       TrainingType @map("training_type")
+  minBatchSize       Int          @map("min_batch_size")
+  maxBatchSize       Int          @map("max_batch_size")
+  enrolledCount      Int          @default(0) @map("enrolled_count")
+  startDate          DateTime?    @map("start_date") @db.Date
+  endDate            DateTime?    @map("end_date") @db.Date
+  status             String       @default("OPEN")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  trainingOffering TrainingOffering  @relation(fields: [trainingOfferingId], references: [id], onDelete: Cascade)
+  availabilitySlot AvailabilitySlot? @relation(fields: [availabilitySlotId], references: [id], onDelete: SetNull)
+  bookings         Booking[]
+  confirmations    BookingConfirmation[]
+
+  @@index([trainingOfferingId, status])
+  @@map("batch_groups")
+}
+
+// ==========================================
+// 6. MARKETPLACE REVIEWS & CONTACT (PHASE 4)
+// ==========================================
+
+model TrainerReview {
+  id               String   @id @default(uuid()) @db.Uuid
+  trainerProfileId String   @map("trainer_profile_id") @db.Uuid
+  applicantUserId  String   @map("applicant_user_id") @db.Uuid
+  rating           Int
+  title            String?
+  comment          String?
+  isApproved       Boolean  @default(false) @map("is_approved")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Cascade)
+  applicantUser  User           @relation("ApplicantReviews", fields: [applicantUserId], references: [id], onDelete: Cascade)
+
+  @@index([trainerProfileId, isApproved])
+  @@map("trainer_reviews")
+}
+
+model ContactInquiry {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("contact_inquiries")
+}
+
+// ==========================================
+// 7. CENTRALIZED BOOKINGS & NOTIFICATIONS (PHASE 5)
+// ==========================================
+
+model Booking {
+  id                          String         @id @default(uuid()) @db.Uuid
+  bookingNumber               String         @unique @map("booking_number")
+  applicantUserId             String         @map("applicant_user_id") @db.Uuid
+  requestedTrainerId          String         @map("requested_trainer_id") @db.Uuid
+  assignedTrainerId           String?        @map("assigned_trainer_id") @db.Uuid
+  trainerSkillId              String         @map("trainer_skill_id") @db.Uuid
+  trainingOfferingId          String?        @map("training_offering_id") @db.Uuid
+  availabilitySlotId          String?        @map("availability_slot_id") @db.Uuid
+  batchGroupId                String?        @map("batch_group_id") @db.Uuid
+  trainingMode                TrainingMode   @map("training_mode")
+  trainingType                TrainingType   @map("training_type")
+  learnersCount               Int            @default(1) @map("learners_count")
+  preferredDate               DateTime       @map("preferred_date") @db.Date
+  preferredStartTime          String         @map("preferred_start_time")
+  preferredEndTime            String         @map("preferred_end_time")
+  timeZone                    String         @default("Asia/Kolkata") @map("time_zone")
+  preferredStartUtc           DateTime?      @map("preferred_start_utc")
+  preferredEndUtc             DateTime?      @map("preferred_end_utc")
+  confirmedDate               DateTime?      @map("confirmed_date") @db.Date
+  confirmedStartTime          String?        @map("confirmed_start_time")
+  confirmedEndTime            String?        @map("confirmed_end_time")
+  confirmedStartUtc           DateTime?      @map("confirmed_start_utc")
+  confirmedEndUtc             DateTime?      @map("confirmed_end_utc")
+  learningGoals               String?        @map("learning_goals")
+  applicantNotes              String?        @map("applicant_notes")
+  adminNotes                  String?        @map("admin_notes")
+  meetingLinkOrVenue          String?        @map("meeting_link_or_venue")
+  cancellationReason          String?        @map("cancellation_reason")
+  rescheduleRequestedDate     DateTime?      @map("reschedule_requested_date") @db.Date
+  rescheduleRequestedStart    String?        @map("reschedule_requested_start")
+  rescheduleRequestedEnd      String?        @map("reschedule_requested_end")
+  rescheduleReason            String?        @map("reschedule_reason")
+  requiresReplacementApproval Boolean        @default(false) @map("requires_replacement_approval")
+  replacementApprovedByApplicant Boolean?    @map("replacement_approved_by_applicant")
+  priorStatusBeforeReschedule BookingStatus? @map("prior_status_before_reschedule")
+  adminQuotedFee              Decimal?       @map("admin_quoted_fee") @db.Decimal(10, 2)
+  adminQuotedCurrency         String?        @map("admin_quoted_currency")
+  trainerPayoutFee            Decimal?       @map("trainer_payout_fee") @db.Decimal(10, 2)
+  trainerPayoutCurrency       String?        @map("trainer_payout_currency")
+  status                      BookingStatus  @default(REQUESTED)
+  createdAt                   DateTime       @default(now()) @map("created_at")
+  updatedAt                   DateTime       @updatedAt @map("updated_at")
+
+  applicantUser    User              @relation("ApplicantBookings", fields: [applicantUserId], references: [id], onDelete: Restrict)
+  requestedTrainer TrainerProfile    @relation("RequestedBookings", fields: [requestedTrainerId], references: [id], onDelete: Restrict)
+  assignedTrainer  TrainerProfile?   @relation("AssignedBookings", fields: [assignedTrainerId], references: [id], onDelete: SetNull)
+  trainerSkill     TrainerSkill      @relation(fields: [trainerSkillId], references: [id], onDelete: Restrict)
+  trainingOffering TrainingOffering? @relation(fields: [trainingOfferingId], references: [id], onDelete: SetNull)
+  availabilitySlot AvailabilitySlot? @relation(fields: [availabilitySlotId], references: [id], onDelete: SetNull)
+  batchGroup       BatchGroup?       @relation(fields: [batchGroupId], references: [id], onDelete: SetNull)
+
+  assignments   BookingAssignment[]
+  responses     BookingResponse[]
+  confirmation  BookingConfirmation?
+  participants  BookingParticipant[]
+  statusHistory BookingStatusHistory[]
+  messages      BookingMessage[]
+  corporateRequest CorporateTrainingRequest?
+
+  @@index([applicantUserId, status])
+  @@index([assignedTrainerId, status])
+  @@index([requestedTrainerId, status])
+  @@index([status, createdAt])
+  @@map("bookings")
+}
+
+model BookingAssignment {
+  id               String                  @id @default(uuid()) @db.Uuid
+  bookingId        String                  @map("booking_id") @db.Uuid
+  trainerProfileId String                  @map("trainer_profile_id") @db.Uuid
+  assignedById     String                  @map("assigned_by_id") @db.Uuid
+  isAlternative    Boolean                 @default(false) @map("is_alternative")
+  status           BookingAssignmentStatus @default(PENDING)
+  notes            String?
+  assignedAt       DateTime                @default(now()) @map("assigned_at")
+  respondedAt      DateTime?               @map("responded_at")
+
+  booking        Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Restrict)
+  assignedBy     User           @relation("BookingAssigners", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, status])
+  @@index([trainerProfileId, status])
+  @@map("booking_assignments")
+}
+
+model BookingResponse {
+  id                 String   @id @default(uuid()) @db.Uuid
+  bookingId          String   @map("booking_id") @db.Uuid
+  trainerProfileId   String   @map("trainer_profile_id") @db.Uuid
+  decision           String
+  reason             String?
+  suggestedDatesJson Json?    @map("suggested_dates_json")
+  remarksForAdmin    String?  @map("remarks_for_admin")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  booking        Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  trainerProfile TrainerProfile @relation(fields: [trainerProfileId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_responses")
+}
+
+model BookingConfirmation {
+  id                 String   @id @default(uuid()) @db.Uuid
+  bookingId          String   @unique @map("booking_id") @db.Uuid
+  confirmedById      String   @map("confirmed_by_id") @db.Uuid
+  availabilitySlotId String?  @map("availability_slot_id") @db.Uuid
+  batchGroupId       String?  @map("batch_group_id") @db.Uuid
+  confirmedDate      DateTime @map("confirmed_date") @db.Date
+  confirmedStartTime String   @map("confirmed_start_time")
+  confirmedEndTime   String   @map("confirmed_end_time")
+  timeZone           String   @map("time_zone")
+  meetingLinkOrVenue String?  @map("meeting_link_or_venue")
+  finalFee           Decimal  @map("final_fee") @db.Decimal(10, 2)
+  currency           String   @default("INR")
+  confirmedAt        DateTime @default(now()) @map("confirmed_at")
+
+  booking          Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  confirmedBy      User              @relation("BookingConfirmers", fields: [confirmedById], references: [id], onDelete: Restrict)
+  availabilitySlot AvailabilitySlot? @relation(fields: [availabilitySlotId], references: [id], onDelete: SetNull)
+  batchGroup       BatchGroup?       @relation(fields: [batchGroupId], references: [id], onDelete: SetNull)
+
+  @@map("booking_confirmations")
+}
+
+model BookingParticipant {
+  id               String   @id @default(uuid()) @db.Uuid
+  bookingId        String   @map("booking_id") @db.Uuid
+  applicantUserId  String   @map("applicant_user_id") @db.Uuid
+  participantName  String   @map("participant_name")
+  participantEmail String?  @map("participant_email")
+  seatsReserved    Int      @default(1) @map("seats_reserved")
+  status           String   @default("RESERVED")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  booking       Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  applicantUser User    @relation("ParticipantUsers", fields: [applicantUserId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@map("booking_participants")
+}
+
+model BookingStatusHistory {
+  id          String         @id @default(uuid()) @db.Uuid
+  bookingId   String         @map("booking_id") @db.Uuid
+  actorUserId String         @map("actor_user_id") @db.Uuid
+  actorRole   RoleCode       @map("actor_role")
+  fromStatus  BookingStatus? @map("from_status")
+  toStatus    BookingStatus  @map("to_status")
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  actorUser User    @relation("BookingHistoryActors", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_status_history")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType @default(GENERAL)
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  metadata  Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model BookingMessage {
+  id            String                @id @default(uuid()) @db.Uuid
+  bookingId     String                @map("booking_id") @db.Uuid
+  senderUserId  String                @map("sender_user_id") @db.Uuid
+  senderRole    RoleCode              @map("sender_role")
+  channel       BookingMessageChannel
+  body          String
+  relayedFromId String?               @map("relayed_from_id") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  senderUser User    @relation("BookingMessageSenders", fields: [senderUserId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, channel, createdAt])
+  @@map("booking_messages")
+}
+
+model CorporateClient {
+  id                  String   @id @default(uuid()) @db.Uuid
+  applicantUserId     String   @map("applicant_user_id") @db.Uuid
+  companyName         String   @map("company_name") @db.VarChar(180)
+  contactPersonName   String   @map("contact_person_name") @db.VarChar(120)
+  contactEmail        String   @map("contact_email") @db.VarChar(180)
+  contactPhone        String   @map("contact_phone") @db.VarChar(32)
+  billingAddress      String?  @map("billing_address") @db.Text
+  gstOrTaxId          String?  @map("gst_or_tax_id") @db.VarChar(60)
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  applicantUser       User                       @relation(fields: [applicantUserId], references: [id], onDelete: Restrict)
+  requests            CorporateTrainingRequest[]
+
+  @@unique([applicantUserId, companyName])
+  @@index([applicantUserId])
+  @@map("corporate_clients")
+}
+
+model CorporateTrainingRequest {
+  id                        String                 @id @default(uuid()) @db.Uuid
+  referenceCode             String                 @unique @map("reference_code") @db.VarChar(24)
+  corporateClientId         String                 @map("corporate_client_id") @db.Uuid
+  applicantUserId           String                 @map("applicant_user_id") @db.Uuid
+  technologyScope           String                 @map("technology_scope") @db.VarChar(255)
+  trainingObjectives        String?                @map("training_objectives") @db.Text
+  participantCount          Int                    @map("participant_count")
+  deliveryMode              CorporateDeliveryMode  @map("delivery_mode")
+  preferredStartDate        DateTime               @map("preferred_start_date") @db.Date
+  preferredEndDate          DateTime?              @map("preferred_end_date") @db.Date
+  preferredStartTime        String                 @default("09:00") @map("preferred_start_time") @db.VarChar(16)
+  preferredEndTime          String                 @default("17:00") @map("preferred_end_time") @db.VarChar(16)
+  applicantTimezone         String                 @default("Asia/Kolkata") @map("applicant_timezone") @db.VarChar(64)
+  durationHours             Int?                   @map("duration_hours")
+  durationDays              Int?                   @map("duration_days")
+  locationCity              String?                @map("location_city") @db.VarChar(120)
+  locationVenue             String?                @map("location_venue") @db.VarChar(200)
+  status                    CorporateRequestStatus @default(SUBMITTED)
+  adminNotes                String?                @map("admin_notes") @db.Text
+  selectedTrainerProfileId  String?                @map("selected_trainer_profile_id") @db.Uuid
+  bookingId                 String?                @unique @map("booking_id") @db.Uuid
+  createdAt                 DateTime               @default(now()) @map("created_at")
+  updatedAt                 DateTime               @updatedAt @map("updated_at")
+
+  corporateClient           CorporateClient             @relation(fields: [corporateClientId], references: [id], onDelete: Restrict)
+  applicantUser             User                        @relation("CorporateApplicantRequests", fields: [applicantUserId], references: [id], onDelete: Restrict)
+  selectedTrainerProfile    TrainerProfile?             @relation("FinalCorporateTrainer", fields: [selectedTrainerProfileId], references: [id], onDelete: SetNull)
+  booking                   Booking?                    @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  shortlists                CorporateTrainerShortlist[]
+  quotations                CorporateQuotation[]
+
+  @@index([status, createdAt])
+  @@index([applicantUserId, createdAt])
+  @@map("corporate_training_requests")
+}
+
+model CorporateTrainerShortlist {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  corporateRequestId  String                   @map("corporate_request_id") @db.Uuid
+  trainerProfileId    String                   @map("trainer_profile_id") @db.Uuid
+  status              CorporateShortlistStatus @default(INQUIRY_SENT)
+  inquiryNotes        String?                  @map("inquiry_notes") @db.Text
+  trainerResponseNote String?                  @map("trainer_response_note") @db.Text
+  trainerProposedFee  Int?                     @map("trainer_proposed_fee")
+  currency            String                   @default("INR") @db.VarChar(8)
+  respondedAt         DateTime?                @map("responded_at")
+  createdAt           DateTime                 @default(now()) @map("created_at")
+  updatedAt           DateTime                 @updatedAt @map("updated_at")
+
+  corporateRequest    CorporateTrainingRequest @relation(fields: [corporateRequestId], references: [id], onDelete: Cascade)
+  trainerProfile      TrainerProfile           @relation(fields: [trainerProfileId], references: [id], onDelete: Restrict)
+
+  @@unique([corporateRequestId, trainerProfileId])
+  @@index([trainerProfileId, status])
+  @@map("corporate_trainer_shortlists")
+}
+
+model CorporateQuotation {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  quotationNumber     String                   @unique @map("quotation_number") @db.VarChar(24)
+  corporateRequestId  String                   @map("corporate_request_id") @db.Uuid
+  version             Int                      @default(1)
+  title               String                   @db.VarChar(180)
+  lineItems           Json                     @map("line_items")
+  subtotalAmount      Int                      @map("subtotal_amount")
+  taxAmount           Int                      @default(0) @map("tax_amount")
+  totalAmount         Int                      @map("total_amount")
+  currency            String                   @default("INR") @db.VarChar(8)
+  validUntil          DateTime                 @map("valid_until") @db.Date
+  termsAndConditions  String?                  @map("terms_and_conditions") @db.Text
+  status              CorporateQuotationStatus @default(SENT)
+  createdByUserId     String                   @map("created_by_user_id") @db.Uuid
+  sentAt              DateTime                 @default(now()) @map("sent_at")
+  decidedAt           DateTime?                @map("decided_at")
+  decisionRemarks     String?                  @map("decision_remarks") @db.Text
+  createdAt           DateTime                 @default(now()) @map("created_at")
+  updatedAt           DateTime                 @updatedAt @map("updated_at")
+
+  corporateRequest    CorporateTrainingRequest @relation(fields: [corporateRequestId], references: [id], onDelete: Cascade)
+  createdByUser       User                     @relation("CorporateQuotationCreators", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([corporateRequestId, version])
+  @@index([status, sentAt])
+  @@map("corporate_quotations")
+}
