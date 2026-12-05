@@ -33,6 +33,9 @@ describe('Phase 2 Trainer Onboarding, Verification & Uploads', () => {
         yearsExperience: 4,
       }),
     ).rejects.toThrow(ForbiddenError);
+
+    expect(() => trainerShared.requireEditableTrainerAccount('PENDING_APPROVAL')).not.toThrow();
+    expect(() => trainerShared.requireEditableTrainerAccount('REJECTED')).toThrow(ForbiddenError);
   });
 
   it('requires a rejection reason when rejecting trainer account or demo video', () => {

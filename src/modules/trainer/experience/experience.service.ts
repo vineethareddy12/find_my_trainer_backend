@@ -2,7 +2,7 @@ import { NotFoundError } from '../../../common/errors';
 import {
   getTrainerProfileOrThrow,
   recalculateProfileCompletion,
-  requireApprovedTrainerAccount,
+  requireEditableTrainerAccount,
 } from '../trainer.shared';
 import { trainerExperienceRepository } from './experience.repository';
 
@@ -24,7 +24,7 @@ export const trainerExperienceService = {
     },
   ) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const created = await trainerExperienceRepository.create({
       trainerProfileId: profile.id,
@@ -52,7 +52,7 @@ export const trainerExperienceService = {
     },
   ) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const existing = await trainerExperienceRepository.findOwned(id, profile.id);
     if (!existing) throw new NotFoundError('Experience record not found');
@@ -73,7 +73,7 @@ export const trainerExperienceService = {
 
   async remove(userId: string, id: string) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const existing = await trainerExperienceRepository.findOwned(id, profile.id);
     if (!existing) throw new NotFoundError('Experience record not found');

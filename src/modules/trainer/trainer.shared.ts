@@ -21,6 +21,7 @@ export function requireApprovedTrainerAccount(accountStatus: TrainerAccountStatu
 export function requireEditableTrainerAccount(accountStatus: TrainerAccountStatus): void {
   if (
     accountStatus !== TrainerAccountStatus.APPROVED &&
+    accountStatus !== TrainerAccountStatus.PENDING_APPROVAL &&
     accountStatus !== TrainerAccountStatus.MORE_INFO_REQUIRED
   ) {
     throw new ForbiddenError(

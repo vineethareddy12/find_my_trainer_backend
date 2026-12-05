@@ -2,7 +2,7 @@ import { NotFoundError } from '../../../common/errors';
 import {
   getTrainerProfileOrThrow,
   recalculateProfileCompletion,
-  requireApprovedTrainerAccount,
+  requireEditableTrainerAccount,
 } from '../trainer.shared';
 import { trainerCertificationsRepository } from './certifications.repository';
 
@@ -24,7 +24,7 @@ export const trainerCertificationsService = {
     },
   ) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const created = await trainerCertificationsRepository.create({
       trainerProfileId: profile.id,
@@ -52,7 +52,7 @@ export const trainerCertificationsService = {
     },
   ) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const existing = await trainerCertificationsRepository.findOwned(id, profile.id);
     if (!existing) throw new NotFoundError('Certification not found');
@@ -77,7 +77,7 @@ export const trainerCertificationsService = {
 
   async remove(userId: string, id: string) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const existing = await trainerCertificationsRepository.findOwned(id, profile.id);
     if (!existing) throw new NotFoundError('Certification not found');
