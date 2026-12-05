@@ -30,6 +30,15 @@ export function createApp() {
   // Serve locally uploaded files (profile photos, certificates, demo videos) when STORAGE_PROVIDER=local
   app.use('/uploads', express.static(LOCAL_UPLOAD_ROOT));
 
+  app.get('/', (_req, res) => {
+    res.json({
+      success: true,
+      message: `${env.APP_NAME} API is running`,
+      health: `${env.API_PREFIX}/health`,
+      docs: '/api/docs',
+    });
+  });
+
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   app.use(env.API_PREFIX, apiV1Router);
 
