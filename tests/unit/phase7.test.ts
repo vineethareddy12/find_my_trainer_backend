@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { BadRequestError, ConflictError, ForbiddenError } from '../../src/common/errors';
 import { prisma } from '../../src/config/database';
+import { env } from '../../src/config/env';
+import { emailService } from '../../src/integrations/email/email.service';
 import { paymentService } from '../../src/integrations/payments/payment.service';
 import { buildCsvString } from '../../src/modules/admin/reports/reports.mapper';
 import { reportsRepository } from '../../src/modules/admin/reports/reports.repository';
@@ -202,5 +204,41 @@ describe('Phase 7 — Reviews Moderation, Analytics Reports, Templates & Payment
     const app = createApp();
     const res = await request(app).get('/api/v1/admin/reports/summary');
     expect([401, 403]).toContain(res.status);
+  });
+
+  it('dispatches email over HTTPS when EMAIL_PROVIDER=brevo', async () => {
+    const prevProvider = env.EMAIL_PROVIDER;
+    const prevKey = env.BREVO_API_KEY;
+    const prevFrom = env.EMAIL_FROM;
+    env.EMAIL_PROVIDER = 'brevo';
+    env.BREVO_API_KEY = 'xkeysib-test-key';
+    env.EMAIL_FROM = 'Find My Trainer <sender@gmail.com>';
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ messageId: 'brevo-msg-1' }),
+    } as Response);
+
+    try {
+      const result = await emailService.send({
+        to: 'student@gmail.com',
+        subject: 'Verify Account',
+        html: '<p>Hello</p>',
+        text: 'Hello',
+      });
+      expect(result).toEqual({
+        delivered: true,
+        provider: 'brevo',
+        messageId: 'brevo-msg-1',
+      });
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://api.brevo.com/v3/smtp/email',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    } finally {
+      env.EMAIL_PROVIDER = prevProvider;
+      env.BREVO_API_KEY = prevKey;
+      env.EMAIL_FROM = prevFrom;
+    }
   });
 });

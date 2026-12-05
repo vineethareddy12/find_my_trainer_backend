@@ -52,8 +52,57 @@ class EmailIntegrationService {
       .catch(() => undefined);
   }
 
+  private parseSender(): { name: string; email: string } {
+    const raw = env.EMAIL_FROM.trim();
+    const match = raw.match(/^(.*?)<([^>]+)>$/);
+    if (match) {
+      return {
+        name: match[1].trim() || env.APP_NAME,
+        email: match[2].trim(),
+      };
+    }
+    return { name: env.APP_NAME, email: raw };
+  }
+
   async send(message: EmailMessage): Promise<EmailDeliveryResult> {
     try {
+      if (env.EMAIL_PROVIDER === 'brevo') {
+        if (!env.BREVO_API_KEY) {
+          throw new Error('BREVO_API_KEY is not configured in environment.');
+        }
+        const sender = this.parseSender();
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          headers: {
+            'api-key': env.BREVO_API_KEY,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            sender,
+            to: [{ email: message.to }],
+            subject: message.subject,
+            htmlContent: message.html,
+            textContent: message.text,
+          }),
+        });
+
+        if (!response.ok) {
+          const errorBody = await response.text();
+          logger.warn('Brevo delivery failed', { to: message.to, status: response.status, error: errorBody });
+          await this.logDelivery(message, 'brevo', 'FAILED', errorBody);
+          return { delivered: false, provider: 'brevo' };
+        }
+
+        const data = (await response.json()) as { messageId?: string };
+        await this.logDelivery(message, 'brevo', 'SENT');
+        return {
+          delivered: true,
+          provider: 'brevo',
+          messageId: data.messageId,
+        };
+      }
+
       if (env.EMAIL_PROVIDER === 'resend') {
         const client = this.getResendClient();
         const response = await client.emails.send({
