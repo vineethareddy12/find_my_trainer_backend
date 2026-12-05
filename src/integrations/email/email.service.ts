@@ -65,6 +65,12 @@ class EmailIntegrationService {
         });
 
         const delivered = !response.error;
+        if (response.error) {
+          logger.warn('Resend delivery failed', {
+            to: message.to,
+            error: response.error.message,
+          });
+        }
         await this.logDelivery(
           message,
           'resend',
