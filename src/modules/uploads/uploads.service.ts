@@ -70,4 +70,20 @@ export const uploadsService = {
       resourceType: 'video',
     });
   },
+
+  getUploadSignature(type: 'image' | 'document' | 'video') {
+    const configMap: Record<
+      'image' | 'document' | 'video',
+      { folder: string; resourceType: UploadResourceType; maxBytes: number }
+    > = {
+      image: { folder: 'images', resourceType: 'image', maxBytes: UPLOADS_CONSTANTS.IMAGE_MAX_BYTES },
+      document: { folder: 'documents', resourceType: 'raw', maxBytes: UPLOADS_CONSTANTS.DOCUMENT_MAX_BYTES },
+      video: { folder: 'videos', resourceType: 'video', maxBytes: UPLOADS_CONSTANTS.VIDEO_MAX_BYTES },
+    };
+    const cfg = configMap[type] ?? configMap.image;
+    return {
+      ...storageService.getDirectUploadSignature(cfg.folder, cfg.resourceType),
+      maxBytes: cfg.maxBytes,
+    };
+  },
 };

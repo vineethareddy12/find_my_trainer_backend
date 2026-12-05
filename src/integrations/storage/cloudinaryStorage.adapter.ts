@@ -66,4 +66,25 @@ export class CloudinaryStorageAdapter implements StorageProviderAdapter {
     if (!this.configured || !storageKey) return;
     await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType }).catch(() => undefined);
   }
+
+  createSignedUploadParams(folder: string, resourceType: UploadResourceType) {
+    if (!this.configured || !env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
+      return null;
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const fullFolder = `find-my-trainer/${folder}`;
+    const paramsToSign = {
+      folder: fullFolder,
+      timestamp,
+    };
+    const signature = cloudinary.utils.api_sign_request(paramsToSign, env.CLOUDINARY_API_SECRET);
+    return {
+      cloudName: env.CLOUDINARY_CLOUD_NAME,
+      apiKey: env.CLOUDINARY_API_KEY,
+      timestamp,
+      signature,
+      folder: fullFolder,
+      resourceType,
+    };
+  }
 }

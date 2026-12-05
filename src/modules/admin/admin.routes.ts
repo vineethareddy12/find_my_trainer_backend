@@ -11,6 +11,9 @@ import { adminAvailabilityRouter } from '../availability';
 import { adminApplicantsRouter } from '../applicant/profile';
 import { adminBookingsRouter } from '../bookings';
 import { adminCorporateRouter } from '../corporate';
+import { adminNotificationsRouter } from '../notifications';
+import { adminReviewsRouter } from '../reviews';
+import { adminReportsRouter } from './reports';
 
 export const adminRouter = Router();
 
@@ -23,6 +26,9 @@ adminRouter.use('/', adminAvailabilityRouter);
 adminRouter.use('/', adminApplicantsRouter);
 adminRouter.use('/', adminBookingsRouter);
 adminRouter.use('/', adminCorporateRouter);
+adminRouter.use('/', adminReviewsRouter);
+adminRouter.use('/', adminReportsRouter);
+adminRouter.use('/', adminNotificationsRouter);
 adminRouter.use('/', rolesPermissionsRouter);
 adminRouter.use('/', adminSettingsRouter);
 adminRouter.use('/', adminAuditLogsRouter);

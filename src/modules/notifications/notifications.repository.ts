@@ -76,4 +76,38 @@ export const notificationsRepository = {
       data: { isRead: true, readAt: new Date() },
     });
   },
+
+  async findAllTemplates() {
+    return NotificationsPrismaModels.notificationTemplate.findMany({
+      orderBy: { key: 'asc' },
+    });
+  },
+
+  async findTemplateById(id: string) {
+    return NotificationsPrismaModels.notificationTemplate.findUnique({ where: { id } });
+  },
+
+  async updateTemplate(
+    id: string,
+    data: { subjectTemplate: string; bodyTemplate: string; isActive?: boolean; updatedByUserId: string },
+  ) {
+    return NotificationsPrismaModels.notificationTemplate.update({
+      where: { id },
+      data,
+    });
+  },
+
+  async findEmailLogs(page: number, limit: number, status?: string) {
+    const where = status ? { status } : {};
+    const [items, total] = await Promise.all([
+      NotificationsPrismaModels.emailDeliveryLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      NotificationsPrismaModels.emailDeliveryLog.count({ where }),
+    ]);
+    return { items, total };
+  },
 };

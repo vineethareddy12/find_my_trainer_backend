@@ -9,6 +9,7 @@ import {
   UnauthorizedError,
 } from '../../common/errors';
 import { generateOpaqueToken, hashToken, signAccessToken } from '../../common/utils/token.util';
+import { logger } from '../../common/services/logger.service';
 import { env } from '../../config/env';
 import { emailService } from '../../integrations/email/email.service';
 import { AUTH_CONSTANTS } from './auth.constants';
@@ -104,12 +105,20 @@ export const authService = {
     });
 
     const verifyUrl = `${env.FRONTEND_URL}/verify-email?token=${rawToken}`;
-    await emailService.send({
-      to: createdUser.email,
-      subject: `Verify your ${env.APP_NAME} account`,
-      html: `<p>Hello ${createdUser.fullName},</p><p>Please verify your email by clicking <a href="${verifyUrl}">Verify Email</a>.</p>`,
-      text: `Hello ${createdUser.fullName}, verify your email at: ${verifyUrl}`,
-    });
+    void emailService
+      .send({
+        to: createdUser.email,
+        subject: `Verify your ${env.APP_NAME} account`,
+        html: `<p>Hello ${createdUser.fullName},</p><p>Please verify your email by clicking <a href="${verifyUrl}">Verify Email</a>.</p>`,
+        text: `Hello ${createdUser.fullName}, verify your email at: ${verifyUrl}`,
+        templateKey: 'EMAIL_VERIFICATION',
+      })
+      .catch((err) => {
+        logger.warn('Registration verification email dispatch failed', {
+          email: createdUser.email,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
 
     return toRegisterResponseDto(createdUser);
   },
@@ -137,12 +146,20 @@ export const authService = {
     await authRepository.createEmailVerificationToken(user.id, hashToken(rawToken), expiresAt);
 
     const verifyUrl = `${env.FRONTEND_URL}/verify-email?token=${rawToken}`;
-    await emailService.send({
-      to: user.email,
-      subject: `Verify your ${env.APP_NAME} account`,
-      html: `<p>Hello ${user.fullName},</p><p>Verify your email: <a href="${verifyUrl}">Verify Email</a></p>`,
-      text: `Verify your email: ${verifyUrl}`,
-    });
+    void emailService
+      .send({
+        to: user.email,
+        subject: `Verify your ${env.APP_NAME} account`,
+        html: `<p>Hello ${user.fullName},</p><p>Verify your email: <a href="${verifyUrl}">Verify Email</a></p>`,
+        text: `Verify your email: ${verifyUrl}`,
+        templateKey: 'EMAIL_VERIFICATION',
+      })
+      .catch((err) => {
+        logger.warn('Resend verification email failed', {
+          email: user.email,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
 
     return { sent: true };
   },
@@ -236,12 +253,20 @@ export const authService = {
     await authRepository.createPasswordResetToken(user.id, hashToken(rawToken), expiresAt);
 
     const resetUrl = `${env.FRONTEND_URL}/reset-password?token=${rawToken}`;
-    await emailService.send({
-      to: user.email,
-      subject: `Reset your ${env.APP_NAME} password`,
-      html: `<p>Hello ${user.fullName},</p><p>Reset your password: <a href="${resetUrl}">Reset Password</a></p>`,
-      text: `Reset your password at: ${resetUrl}`,
-    });
+    void emailService
+      .send({
+        to: user.email,
+        subject: `Reset your ${env.APP_NAME} password`,
+        html: `<p>Hello ${user.fullName},</p><p>Reset your password: <a href="${resetUrl}">Reset Password</a></p>`,
+        text: `Reset your password at: ${resetUrl}`,
+        templateKey: 'PASSWORD_RESET',
+      })
+      .catch((err) => {
+        logger.warn('Password reset email dispatch failed', {
+          email: user.email,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
 
     return { sent: true };
   },

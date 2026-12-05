@@ -15,6 +15,8 @@ export const uploadsRouter = Router();
 
 uploadsRouter.use(authenticate);
 
+uploadsRouter.get('/signature', asyncHandler(uploadsController.getSignature));
+
 uploadsRouter.post(
   '/image',
   uploadMemory(UPLOADS_CONSTANTS.IMAGE_MAX_BYTES).single('file'),
