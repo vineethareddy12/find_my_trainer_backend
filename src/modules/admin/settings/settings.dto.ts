@@ -7,6 +7,10 @@ export interface AdminUserDto {
   phone: string | null;
   status: UserStatus;
   roles: RoleCode[];
+  rolePermissions: string[];
+  customPermissions: string[];
+  deniedPermissions: string[];
+  effectivePermissions: string[];
   lastLoginAt: string | null;
   createdAt: string;
 }

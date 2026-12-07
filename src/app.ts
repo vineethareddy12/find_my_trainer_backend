@@ -35,11 +35,23 @@ export function createApp() {
       success: true,
       message: `${env.APP_NAME} API is running`,
       health: `${env.API_PREFIX}/health`,
-      docs: '/api/docs',
+      ...(env.NODE_ENV !== 'production' ? { docs: '/api/docs' } : {}),
     });
   });
 
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  if (env.NODE_ENV !== 'production') {
+    app.use(
+      '/api/docs',
+      swaggerUi.serve,
+      swaggerUi.setup(swaggerSpec, {
+        swaggerOptions: {
+          tagsSorter: 'alpha',
+          docExpansion: 'list',
+          persistAuthorization: true,
+        },
+      }),
+    );
+  }
   app.use(env.API_PREFIX, apiV1Router);
 
   app.use((_req, res) => {

@@ -2,17 +2,7 @@ import { Prisma, RoleCode, UserStatus } from '@prisma/client';
 import { prisma } from '../../config/database';
 
 export const userWithRbacInclude = {
-  userRoles: {
-    include: {
-      role: {
-        include: {
-          rolePermissions: {
-            include: { permission: true },
-          },
-        },
-      },
-    },
-  },
+  role: true,
 } satisfies Prisma.UserInclude;
 
 export type PrismaUserWithRbac = Prisma.UserGetPayload<{ include: typeof userWithRbacInclude }>;
@@ -32,8 +22,7 @@ export const AuthPrismaModels = {
   user: prisma.user,
   role: prisma.role,
   session: prisma.session,
-  emailVerificationToken: prisma.emailVerificationToken,
-  passwordResetToken: prisma.passwordResetToken,
+  adminProfile: prisma.adminProfile,
   trainerProfile: prisma.trainerProfile,
   applicantProfile: prisma.applicantProfile,
 } as const;

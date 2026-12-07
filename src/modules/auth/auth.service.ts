@@ -99,7 +99,6 @@ export const authService = {
       city: payload.city,
       primaryExpertise: payload.primaryExpertise,
       applicantType: payload.applicantType,
-      organizationName: payload.organizationName,
       verificationTokenHash: hashToken(rawToken),
       verificationExpiresAt,
     });
@@ -124,12 +123,12 @@ export const authService = {
   },
 
   async verifyEmail(rawToken: string): Promise<{ verified: boolean }> {
-    const record = await authRepository.findEmailVerificationToken(hashToken(rawToken));
-    if (!record || record.usedAt !== null || record.expiresAt < new Date()) {
+    const record = await authRepository.findByVerificationTokenHash(hashToken(rawToken));
+    if (!record || !record.verificationExpiresAt || record.verificationExpiresAt < new Date()) {
       throw new BadRequestError('Verification link is invalid or has expired');
     }
 
-    await authRepository.markEmailVerified(record.id, record.userId);
+    await authRepository.markEmailVerified(record.id);
     return { verified: true };
   },
 
@@ -143,7 +142,7 @@ export const authService = {
     const expiresAt = new Date(
       Date.now() + AUTH_CONSTANTS.EMAIL_VERIFICATION_EXPIRY_HOURS * 60 * 60 * 1000,
     );
-    await authRepository.createEmailVerificationToken(user.id, hashToken(rawToken), expiresAt);
+    await authRepository.saveEmailVerificationToken(user.id, hashToken(rawToken), expiresAt);
 
     const verifyUrl = `${env.FRONTEND_URL}/verify-email?token=${rawToken}`;
     void emailService
@@ -250,7 +249,7 @@ export const authService = {
     const expiresAt = new Date(
       Date.now() + AUTH_CONSTANTS.PASSWORD_RESET_EXPIRY_HOURS * 60 * 60 * 1000,
     );
-    await authRepository.createPasswordResetToken(user.id, hashToken(rawToken), expiresAt);
+    await authRepository.savePasswordResetToken(user.id, hashToken(rawToken), expiresAt);
 
     const resetUrl = `${env.FRONTEND_URL}/reset-password?token=${rawToken}`;
     void emailService
@@ -272,13 +271,13 @@ export const authService = {
   },
 
   async resetPassword(rawToken: string, newPassword: string): Promise<{ reset: boolean }> {
-    const record = await authRepository.findPasswordResetToken(hashToken(rawToken));
-    if (!record || record.usedAt !== null || record.expiresAt < new Date()) {
+    const record = await authRepository.findByResetTokenHash(hashToken(rawToken));
+    if (!record || !record.resetExpiresAt || record.resetExpiresAt < new Date()) {
       throw new BadRequestError('Password reset link is invalid or has expired');
     }
 
     const newHash = await bcrypt.hash(newPassword, env.BCRYPT_SALT_ROUNDS);
-    await authRepository.completePasswordReset(record.id, record.userId, newHash);
+    await authRepository.completePasswordReset(record.id, newHash);
     return { reset: true };
   },
 

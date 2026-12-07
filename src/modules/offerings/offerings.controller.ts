@@ -9,6 +9,11 @@ export const offeringsController = {
     return sendSuccess(res, data, 'Training mode settings fetched');
   },
 
+  async getTrainerTrainingConfig(_req: Request, res: Response) {
+    const data = await offeringsService.getPlatformTrainingConfig();
+    return sendSuccess(res, data, 'Platform training configuration fetched');
+  },
+
   async updateMyModes(req: Request, res: Response) {
     const data = await offeringsService.updateMyModeSettings(req.user!.id, req.body);
     return sendSuccess(res, data, 'Training mode settings updated');

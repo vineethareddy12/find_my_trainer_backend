@@ -20,11 +20,29 @@ import {
 async function loadTrainingConfig(): Promise<PlatformTrainingConfig> {
   const row = await offeringsRepository.getTrainingConfigSetting();
   if (!row || !row.value || typeof row.value !== 'object') {
-    return OFFERINGS_CONSTANTS.DEFAULT_CONFIG as unknown as PlatformTrainingConfig;
+    return {
+      supportedModes: [],
+      defaultPlatforms: [],
+      defaultTimeZone: OFFERINGS_CONSTANTS.DEFAULT_TIMEZONE,
+      supportedCurrencies: [],
+      minOfferingPrice: 0,
+      batchPresets: {},
+      pricingNote: '',
+    };
   }
+  const saved = row.value as Partial<PlatformTrainingConfig>;
   return {
-    ...(OFFERINGS_CONSTANTS.DEFAULT_CONFIG as unknown as PlatformTrainingConfig),
-    ...(row.value as Partial<PlatformTrainingConfig>),
+    supportedModes: Array.isArray(saved.supportedModes) ? saved.supportedModes : [],
+    defaultPlatforms: Array.isArray(saved.defaultPlatforms) ? saved.defaultPlatforms : [],
+    defaultTimeZone:
+      typeof saved.defaultTimeZone === 'string' && saved.defaultTimeZone
+        ? saved.defaultTimeZone
+        : OFFERINGS_CONSTANTS.DEFAULT_TIMEZONE,
+    supportedCurrencies: Array.isArray(saved.supportedCurrencies) ? saved.supportedCurrencies : [],
+    minOfferingPrice: typeof saved.minOfferingPrice === 'number' ? saved.minOfferingPrice : 0,
+    batchPresets:
+      saved.batchPresets && typeof saved.batchPresets === 'object' ? saved.batchPresets : {},
+    pricingNote: typeof saved.pricingNote === 'string' ? saved.pricingNote : '',
   };
 }
 
@@ -42,7 +60,7 @@ function validateBatchSizes(
   }
 
   const oneToOnePreset = config.batchPresets?.ONE_TO_ONE;
-  if (trainingType === TrainingType.ONE_TO_ONE && oneToOnePreset && !oneToOnePreset.editable) {
+  if (trainingType === TrainingType.ONE_TO_ONE && !oneToOnePreset?.editable) {
     if (minBatchSize !== 1 || maxBatchSize !== 1) {
       throw new BadRequestError(
         'ONE_TO_ONE offerings must have minBatchSize = 1 and maxBatchSize = 1 under current platform settings',
@@ -218,6 +236,10 @@ export const offeringsService = {
       adminUserId,
     );
     return toAdminOfferingDto(updated);
+  },
+
+  async getPlatformTrainingConfig() {
+    return loadTrainingConfig();
   },
 
   async getAdminTrainingConfig() {

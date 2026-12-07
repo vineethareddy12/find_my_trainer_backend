@@ -3,6 +3,7 @@ import { UserStatus } from '@prisma/client';
 import { prisma } from '../config/database';
 import { ForbiddenError, UnauthorizedError } from '../common/errors';
 import { verifyAccessToken } from '../common/utils/token.util';
+import { resolveEffectivePermissions } from '../modules/auth/auth.mapper';
 
 export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
@@ -25,17 +26,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
       include: {
-        userRoles: {
-          include: {
-            role: {
-              include: {
-                rolePermissions: {
-                  include: { permission: true },
-                },
-              },
-            },
-          },
-        },
+        role: true,
       },
     });
 
@@ -51,20 +42,18 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       throw new ForbiddenError('Please verify your email address before continuing');
     }
 
-    const roles = user.userRoles.map((ur) => ur.role.code);
-    const permissionSet = new Set<string>();
-    for (const ur of user.userRoles) {
-      for (const rp of ur.role.rolePermissions) {
-        permissionSet.add(rp.permission.code);
-      }
-    }
+    const effectivePermissions = resolveEffectivePermissions(
+      user.role.permissions,
+      user.customPermissions,
+      user.deniedPermissions,
+    );
 
     req.user = {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
-      roles,
-      permissions: Array.from(permissionSet),
+      roles: [user.role.code],
+      permissions: effectivePermissions,
       sessionId: session.id,
     };
 

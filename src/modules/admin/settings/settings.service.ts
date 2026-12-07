@@ -34,6 +34,24 @@ export const adminSettingsService = {
     return toAdminUserDto(updated);
   },
 
+  async updateUserPermissions(
+    targetUserId: string,
+    permissions: string[],
+    actorAdminId: string,
+    ipAddress?: string,
+  ) {
+    const existing = await adminSettingsRepository.findUserById(targetUserId);
+    if (!existing) throw new NotFoundError('User not found');
+
+    const updated = await adminSettingsRepository.updateUserPermissions(
+      targetUserId,
+      permissions,
+      actorAdminId,
+      ipAddress,
+    );
+    return toAdminUserDto(updated);
+  },
+
   async listSettings() {
     const settings = await adminSettingsRepository.listPlatformSettings();
     return settings.map(toPlatformSettingDto);

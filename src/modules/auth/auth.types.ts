@@ -9,7 +9,6 @@ export interface RegisterPayload {
   city?: string;
   primaryExpertise?: string;
   applicantType?: ApplicantType;
-  organizationName?: string;
 }
 
 export interface LoginPayload {

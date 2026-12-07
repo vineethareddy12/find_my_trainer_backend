@@ -20,9 +20,7 @@ export const notificationsRepository = {
     return NotificationsPrismaModels.user.findMany({
       where: {
         status: UserStatus.ACTIVE,
-        userRoles: {
-          some: { role: { code: RoleCode.ADMIN } },
-        },
+        roleCode: RoleCode.ADMIN,
       },
       select: { id: true, email: true, fullName: true },
     });

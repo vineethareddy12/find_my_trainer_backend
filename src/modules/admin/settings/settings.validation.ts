@@ -20,6 +20,15 @@ export const updateUserStatusSchema = z.object({
   }),
 });
 
+export const updateUserPermissionsSchema = z.object({
+  params: z.object({
+    userId: z.string().uuid('Invalid user ID'),
+  }),
+  body: z.object({
+    permissions: z.array(z.string().trim().min(3)),
+  }),
+});
+
 export const upsertPlatformSettingSchema = z.object({
   params: z.object({
     key: z.string().trim().min(2).max(120),

@@ -14,24 +14,29 @@ export async function seedInitialAdmin(): Promise<void> {
     );
   }
 
-  const adminRole = await prisma.role.findUniqueOrThrow({ where: { code: RoleCode.ADMIN } });
+  await prisma.role.findUniqueOrThrow({ where: { code: RoleCode.ADMIN } });
   const passwordHash = await bcrypt.hash(adminPassword, saltRounds);
 
   const adminUser = await prisma.user.upsert({
     where: { email: adminEmail.toLowerCase() },
-    update: { fullName: adminName, passwordHash, status: UserStatus.ACTIVE },
+    update: { fullName: adminName, passwordHash, status: UserStatus.ACTIVE, roleCode: RoleCode.ADMIN },
     create: {
       email: adminEmail.toLowerCase(),
       passwordHash,
       fullName: adminName,
+      roleCode: RoleCode.ADMIN,
       status: UserStatus.ACTIVE,
       emailVerifiedAt: new Date(),
     },
   });
 
-  await prisma.userRole.upsert({
-    where: { userId_roleId: { userId: adminUser.id, roleId: adminRole.id } },
+  await prisma.adminProfile.upsert({
+    where: { userId: adminUser.id },
     update: {},
-    create: { userId: adminUser.id, roleId: adminRole.id },
+    create: {
+      userId: adminUser.id,
+      designation: 'Platform Operations Administrator',
+      department: 'Central Governance',
+    },
   });
 }

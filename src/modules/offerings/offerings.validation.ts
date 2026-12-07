@@ -125,17 +125,20 @@ export const adminOfferingPricingSchema = z.object({
 
 export const updateTrainingConfigSchema = z.object({
   body: z.object({
-    supportedModes: z.array(z.nativeEnum(TrainingMode)).min(1),
-    defaultPlatforms: z.array(z.string().trim().min(1).max(60)).min(1),
+    supportedModes: z.array(z.string().trim().min(1).max(60)),
+    defaultPlatforms: z.array(z.string().trim().min(1).max(60)),
     defaultTimeZone: z.string().trim().refine(isValidIanaTimeZone, 'Invalid IANA timezone'),
-    supportedCurrencies: z.array(z.string().trim().min(3).max(5)).min(1),
+    supportedCurrencies: z.array(z.string().trim().min(2).max(10)),
     minOfferingPrice: z.number().min(0).max(1_000_000),
-    batchPresets: z.object({
-      ONE_TO_ONE: z.object({ min: z.number().int().min(1), max: z.number().int().min(1), editable: z.boolean() }),
-      SMALL_BATCH: z.object({ min: z.number().int().min(1), max: z.number().int().min(1), editable: z.boolean() }),
-      GROUP: z.object({ min: z.number().int().min(1), max: z.number().int().min(1), editable: z.boolean() }),
-      CORPORATE: z.object({ min: z.number().int().min(1), max: z.number().int().min(1), editable: z.boolean() }),
-    }),
+    batchPresets: z.record(
+      z.string().trim().min(1).max(60),
+      z.object({
+        label: z.string().trim().max(80).optional(),
+        min: z.number().int().min(1),
+        max: z.number().int().min(1),
+        editable: z.boolean(),
+      }),
+    ),
     pricingNote: z.string().trim().max(500),
   }),
 });

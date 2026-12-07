@@ -1,9 +1,11 @@
 import rateLimit from 'express-rate-limit';
 import { env } from '../config/env';
 
+const windowMs = env.RATE_LIMIT_WINDOW_MINUTES * 60 * 1000;
+
 export const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 60,
+  windowMs,
+  max: env.RATE_LIMIT_AUTH_MAX,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -14,8 +16,8 @@ export const authRateLimiter = rateLimit({
 });
 
 export const apiRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: env.NODE_ENV === 'production' ? 2000 : 10000,
+  windowMs,
+  max: env.NODE_ENV === 'production' ? env.RATE_LIMIT_API_MAX : Math.max(env.RATE_LIMIT_API_MAX, 10000),
   standardHeaders: true,
   legacyHeaders: false,
   message: {

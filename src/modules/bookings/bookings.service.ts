@@ -59,6 +59,29 @@ function sanitizeSummaryForApplicant<
   };
 }
 
+function sanitizeDetailForApplicant(dto: ReturnType<typeof toBookingDetailDto>) {
+  // Keep internal trainer-admin assignment/acceptance/rejection chatter and trainer fees hidden from Applicants
+  const hiddenInternalStatuses: BookingStatus[] = [
+    BookingStatus.ASSIGNED_TO_TRAINER,
+    BookingStatus.ACCEPTED_BY_TRAINER,
+    BookingStatus.REJECTED_BY_TRAINER,
+  ];
+  return sanitizeSummaryForApplicant({
+    ...dto,
+    adminNotes: null,
+    offeringPrice: null,
+    offeringCurrency: null,
+    assignments: [],
+    responses: [],
+    statusHistory: dto.statusHistory
+      .filter((h) => !hiddenInternalStatuses.includes(h.toStatus))
+      .map((h) => ({
+        ...h,
+        actorName: h.actorRole === RoleCode.APPLICANT ? h.actorName : 'Find My Trainer Team',
+      })),
+  });
+}
+
 function sanitizeSummaryForTrainer<
   T extends {
     applicantName: string;
@@ -92,9 +115,9 @@ function sanitizeDetailForTrainer(dto: ReturnType<typeof toBookingDetailDto>) {
     ...sanitizeSummaryForTrainer(dto),
     confirmation: dto.confirmation
       ? {
-          ...dto.confirmation,
-          finalFee: 0,
-        }
+        ...dto.confirmation,
+        finalFee: 0,
+      }
       : null,
     assignments: [],
     statusHistory: dto.statusHistory
@@ -241,7 +264,7 @@ export const bookingsService = {
       }),
     ]);
 
-    return toBookingDetailDto(reloaded);
+    return sanitizeDetailForApplicant(toBookingDetailDto(reloaded));
   },
 
   async listApplicantBookings(filter: ApplicantBookingsFilter) {
@@ -255,27 +278,7 @@ export const bookingsService = {
     if (detail.applicantUserId !== applicantUserId) {
       throw new ForbiddenError('You do not have permission to view this booking');
     }
-    const dto = toBookingDetailDto(detail);
-    // Keep internal trainer-admin assignment/acceptance/rejection chatter hidden from Applicants
-    const hiddenInternalStatuses: BookingStatus[] = [
-      BookingStatus.ASSIGNED_TO_TRAINER,
-      BookingStatus.ACCEPTED_BY_TRAINER,
-      BookingStatus.REJECTED_BY_TRAINER,
-    ];
-    return sanitizeSummaryForApplicant({
-      ...dto,
-      adminNotes: null,
-      offeringPrice: null,
-      offeringCurrency: null,
-      assignments: [],
-      responses: [],
-      statusHistory: dto.statusHistory
-        .filter((h) => !hiddenInternalStatuses.includes(h.toStatus))
-        .map((h) => ({
-          ...h,
-          actorName: h.actorRole === RoleCode.APPLICANT ? h.actorName : 'Find My Trainer Team',
-        })),
-    });
+    return sanitizeDetailForApplicant(toBookingDetailDto(detail));
   },
 
   async cancelByApplicant(bookingId: string, applicantUserId: string, reason: string) {
@@ -339,7 +342,7 @@ export const bookingsService = {
       link: `/admin/bookings`,
     });
 
-    return sanitizeDetailForTrainer(toBookingDetailDto(updated));
+    return sanitizeDetailForApplicant(toBookingDetailDto(updated));
   },
 
   async requestReschedule(
@@ -397,7 +400,7 @@ export const bookingsService = {
       link: `/admin/bookings`,
     });
 
-    return sanitizeDetailForTrainer(toBookingDetailDto(updated));
+    return sanitizeDetailForApplicant(toBookingDetailDto(updated));
   },
 
   async listAdminBookings(filter: AdminBookingsFilter) {
@@ -652,15 +655,15 @@ export const bookingsService = {
     await Promise.all([
       ...(input.requiresApplicantApproval
         ? [
-            notificationsService.notifyUser({
-              userId: updated.applicantUserId,
-              email: updated.applicantUser.email,
-              type: NotificationType.ALTERNATIVE_TRAINER_PROPOSED,
-              title: `Alternative Trainer Proposed (${updated.bookingNumber})`,
-              message: `${trainer.user.fullName} has been proposed for ${updated.trainerSkill.skill.name}. Please review and confirm in My Bookings.`,
-              link: `/applicant/bookings`,
-            }),
-          ]
+          notificationsService.notifyUser({
+            userId: updated.applicantUserId,
+            email: updated.applicantUser.email,
+            type: NotificationType.ALTERNATIVE_TRAINER_PROPOSED,
+            title: `Alternative Trainer Proposed (${updated.bookingNumber})`,
+            message: `${trainer.user.fullName} has been proposed for ${updated.trainerSkill.skill.name}. Please review and confirm in My Bookings.`,
+            link: `/applicant/bookings`,
+          }),
+        ]
         : []),
       notificationsService.notifyUser({
         userId: trainer.user.id,
@@ -927,9 +930,9 @@ export const bookingsService = {
           adminQuotedCurrency: decidedCurrency,
           ...(decidedPayout !== null
             ? {
-                trainerPayoutFee: decidedPayout,
-                trainerPayoutCurrency: decidedPayoutCurrency,
-              }
+              trainerPayoutFee: decidedPayout,
+              trainerPayoutCurrency: decidedPayoutCurrency,
+            }
             : {}),
           meetingLinkOrVenue: input.meetingLinkOrVenue ?? detail.meetingLinkOrVenue,
           ...(input.adminNotes ? { adminNotes: input.adminNotes } : {}),
@@ -970,14 +973,14 @@ export const bookingsService = {
       }),
       ...(trainerUser && updated.assignedTrainer
         ? [
-            notificationsService.notifyUser({
-              userId: updated.assignedTrainer.userId,
-              type: NotificationType.BOOKING_CONFIRMED,
-              title: `Session Confirmed (${updated.bookingNumber})`,
-              message: `Session ${updated.bookingNumber} for ${updated.trainerSkill.skill.name} is CONFIRMED for ${confirmedDateStr} (${confirmedStart}–${confirmedEnd} ${updated.timeZone}). Coordinated via Admin Operations.`,
-              link: `/trainer/sessions`,
-            }),
-          ]
+          notificationsService.notifyUser({
+            userId: updated.assignedTrainer.userId,
+            type: NotificationType.BOOKING_CONFIRMED,
+            title: `Session Confirmed (${updated.bookingNumber})`,
+            message: `Session ${updated.bookingNumber} for ${updated.trainerSkill.skill.name} is CONFIRMED for ${confirmedDateStr} (${confirmedStart}–${confirmedEnd} ${updated.timeZone}). Coordinated via Admin Operations.`,
+            link: `/trainer/sessions`,
+          }),
+        ]
         : []),
     ]);
 
@@ -1028,14 +1031,14 @@ export const bookingsService = {
       }),
       ...(updated.assignedTrainer
         ? [
-            notificationsService.notifyUser({
-              userId: updated.assignedTrainer.userId,
-              type: NotificationType.BOOKING_COMPLETED,
-              title: `Session Completed (${updated.bookingNumber})`,
-              message: `Booking ${updated.bookingNumber} for ${updated.trainerSkill.skill.name} is now marked Completed.`,
-              link: `/trainer/sessions`,
-            }),
-          ]
+          notificationsService.notifyUser({
+            userId: updated.assignedTrainer.userId,
+            type: NotificationType.BOOKING_COMPLETED,
+            title: `Session Completed (${updated.bookingNumber})`,
+            message: `Booking ${updated.bookingNumber} for ${updated.trainerSkill.skill.name} is now marked Completed.`,
+            link: `/trainer/sessions`,
+          }),
+        ]
         : []),
     ]);
 
@@ -1090,12 +1093,12 @@ export const bookingsService = {
             preferredEndUtc: endUtc,
             ...(detail.confirmation
               ? {
-                  confirmedDate: detail.rescheduleRequestedDate,
-                  confirmedStartTime: detail.rescheduleRequestedStart,
-                  confirmedEndTime: detail.rescheduleRequestedEnd,
-                  confirmedStartUtc: startUtc,
-                  confirmedEndUtc: endUtc,
-                }
+                confirmedDate: detail.rescheduleRequestedDate,
+                confirmedStartTime: detail.rescheduleRequestedStart,
+                confirmedEndTime: detail.rescheduleRequestedEnd,
+                confirmedStartUtc: startUtc,
+                confirmedEndUtc: endUtc,
+              }
               : {}),
             ...(input.meetingLinkOrVenue ? { meetingLinkOrVenue: input.meetingLinkOrVenue } : {}),
             status: nextStatus,
@@ -1380,18 +1383,25 @@ export const bookingsService = {
       }),
       ...(updated.assignedTrainer
         ? [
-            notificationsService.notifyUser({
-              userId: updated.assignedTrainer.userId,
-              type: NotificationType.BOOKING_CANCELLED,
-              title: `Assigned Booking Cancelled (${updated.bookingNumber})`,
-              message: `Booking ${updated.bookingNumber} has been cancelled. Reason: ${reason}`,
-              link: `/trainer/bookings`,
-            }),
-          ]
+          notificationsService.notifyUser({
+            userId: updated.assignedTrainer.userId,
+            type: NotificationType.BOOKING_CANCELLED,
+            title: `Assigned Booking Cancelled (${updated.bookingNumber})`,
+            message: `Booking ${updated.bookingNumber} has been cancelled. Reason: ${reason}`,
+            link: `/trainer/bookings`,
+          }),
+        ]
         : []),
     ]);
 
-    return toBookingDetailDto(updated);
+    const dto = toBookingDetailDto(updated);
+    if (actorRole === RoleCode.APPLICANT) {
+      return sanitizeDetailForApplicant(dto);
+    }
+    if (actorRole === RoleCode.TRAINER) {
+      return sanitizeDetailForTrainer(dto);
+    }
+    return dto;
   },
 
   async adminUpdatePricing(
@@ -1419,9 +1429,9 @@ export const bookingsService = {
           adminQuotedCurrency: input.currency,
           ...(input.trainerPayoutFee !== undefined
             ? {
-                trainerPayoutFee: input.trainerPayoutFee,
-                trainerPayoutCurrency: input.trainerPayoutCurrency || input.currency,
-              }
+              trainerPayoutFee: input.trainerPayoutFee,
+              trainerPayoutCurrency: input.trainerPayoutCurrency || input.currency,
+            }
             : {}),
           ...(input.notes ? { adminNotes: input.notes } : {}),
         },
@@ -1452,9 +1462,9 @@ export const bookingsService = {
             currency: input.currency,
             ...(input.trainerPayoutFee !== undefined
               ? {
-                  trainerPayoutFee: input.trainerPayoutFee,
-                  trainerPayoutCurrency: input.trainerPayoutCurrency || input.currency,
-                }
+                trainerPayoutFee: input.trainerPayoutFee,
+                trainerPayoutCurrency: input.trainerPayoutCurrency || input.currency,
+              }
               : {}),
           },
         },
@@ -1477,14 +1487,14 @@ export const bookingsService = {
       }),
       ...(input.trainerPayoutFee !== undefined && updated.assignedTrainer
         ? [
-            notificationsService.notifyUser({
-              userId: updated.assignedTrainer.userId,
-              type: NotificationType.BOOKING_UNDER_REVIEW,
-              title: `Trainer Payout Allocated (${updated.bookingNumber})`,
-              message: `Admin finalized your session payout for ${updated.trainerSkill.skill.name}: ${input.trainerPayoutCurrency || input.currency} ${input.trainerPayoutFee}.`,
-              link: `/trainer/bookings`,
-            }),
-          ]
+          notificationsService.notifyUser({
+            userId: updated.assignedTrainer.userId,
+            type: NotificationType.BOOKING_UNDER_REVIEW,
+            title: `Trainer Payout Allocated (${updated.bookingNumber})`,
+            message: `Admin finalized your session payout for ${updated.trainerSkill.skill.name}: ${input.trainerPayoutCurrency || input.currency} ${input.trainerPayoutFee}.`,
+            link: `/trainer/bookings`,
+          }),
+        ]
         : []),
     ]);
 

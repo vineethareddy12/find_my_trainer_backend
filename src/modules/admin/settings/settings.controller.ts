@@ -26,6 +26,16 @@ export const adminSettingsController = {
     return sendSuccess(res, updated, 'User status updated');
   },
 
+  async updateUserPermissions(req: Request, res: Response) {
+    const updated = await adminSettingsService.updateUserPermissions(
+      String(req.params.userId),
+      req.body.permissions,
+      req.user!.id,
+      req.ip,
+    );
+    return sendSuccess(res, updated, 'User custom permissions updated');
+  },
+
   async listSettings(_req: Request, res: Response) {
     const settings = await adminSettingsService.listSettings();
     return sendSuccess(res, settings, 'Platform settings fetched');

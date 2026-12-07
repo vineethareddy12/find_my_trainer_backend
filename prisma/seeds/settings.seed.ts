@@ -15,20 +15,15 @@ export async function seedPlatformSettings(): Promise<void> {
     {
       key: 'training.configuration',
       value: {
-        supportedModes: ['ONLINE', 'OFFLINE'],
-        defaultPlatforms: ['Zoom', 'Google Meet', 'MS Teams'],
+        supportedModes: [],
+        defaultPlatforms: [],
         defaultTimeZone: 'Asia/Kolkata',
-        supportedCurrencies: ['INR', 'USD', 'EUR'],
-        minOfferingPrice: 500,
-        batchPresets: {
-          ONE_TO_ONE: { min: 1, max: 1, editable: false },
-          SMALL_BATCH: { min: 2, max: 5, editable: true },
-          GROUP: { min: 6, max: 20, editable: true },
-          CORPORATE: { min: 5, max: 100, editable: true },
-        },
-        pricingNote: 'Trainers set transparent per-course or per-seat pricing subject to Admin compliance review.',
+        supportedCurrencies: [],
+        minOfferingPrice: 0,
+        batchPresets: {},
+        pricingNote: '',
       },
-      description: 'Platform training modes, batch capacity presets, and pricing guidelines',
+      description: 'Platform training modes, batch capacity presets, and pricing guidelines (configured manually by Admin)',
     },
   ];
 

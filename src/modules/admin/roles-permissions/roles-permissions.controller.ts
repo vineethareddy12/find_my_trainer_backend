@@ -14,6 +14,11 @@ export const rolesPermissionsController = {
     return sendSuccess(res, permissions, 'Permissions fetched');
   },
 
+  async createPermission(req: Request, res: Response) {
+    const created = await rolesPermissionsService.createPermission(req.body, req.user!.id);
+    return sendSuccess(res, created, 'Permission created', 201);
+  },
+
   async updateRolePermissions(req: Request, res: Response) {
     const roles = await rolesPermissionsService.updateRolePermissions(
       String(req.params.roleId),

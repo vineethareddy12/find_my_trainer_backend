@@ -28,12 +28,11 @@ export const authRepository = {
     city?: string;
     primaryExpertise?: string;
     applicantType?: ApplicantType;
-    organizationName?: string;
     verificationTokenHash: string;
     verificationExpiresAt: Date;
   }): Promise<AuthUserModel> {
     return prisma.$transaction(async (tx) => {
-      const role = await tx.role.findUniqueOrThrow({ where: { code: params.roleCode } });
+      await tx.role.findUniqueOrThrow({ where: { code: params.roleCode } });
 
       const user = await tx.user.create({
         data: {
@@ -41,14 +40,10 @@ export const authRepository = {
           passwordHash: params.passwordHash,
           fullName: params.fullName,
           phone: params.phone,
+          roleCode: params.roleCode,
           status: UserStatus.PENDING_VERIFICATION,
-          userRoles: { create: { roleId: role.id } },
-          emailVerificationTokens: {
-            create: {
-              tokenHash: params.verificationTokenHash,
-              expiresAt: params.verificationExpiresAt,
-            },
-          },
+          verificationTokenHash: params.verificationTokenHash,
+          verificationExpiresAt: params.verificationExpiresAt,
           ...(params.roleCode === RoleCode.TRAINER
             ? {
                 trainerProfile: {
@@ -63,9 +58,8 @@ export const authRepository = {
             ? {
                 applicantProfile: {
                   create: {
-                    applicantType: params.applicantType ?? ApplicantType.STUDENT,
+                    applicantType: params.applicantType ?? ApplicantType.INDIVIDUAL,
                     city: params.city,
-                    organizationName: params.organizationName,
                   },
                 },
               }
@@ -78,27 +72,30 @@ export const authRepository = {
     });
   },
 
-  async createEmailVerificationToken(userId: string, tokenHash: string, expiresAt: Date) {
-    return AuthPrismaModels.emailVerificationToken.create({
-      data: { userId, tokenHash, expiresAt },
+  async saveEmailVerificationToken(userId: string, verificationTokenHash: string, verificationExpiresAt: Date) {
+    return AuthPrismaModels.user.update({
+      where: { id: userId },
+      data: { verificationTokenHash, verificationExpiresAt },
     });
   },
 
-  async findEmailVerificationToken(tokenHash: string) {
-    return AuthPrismaModels.emailVerificationToken.findUnique({ where: { tokenHash } });
+  async findByVerificationTokenHash(verificationTokenHash: string) {
+    return AuthPrismaModels.user.findUnique({
+      where: { verificationTokenHash },
+      select: { id: true, verificationExpiresAt: true },
+    });
   },
 
-  async markEmailVerified(tokenId: string, userId: string) {
-    return prisma.$transaction([
-      AuthPrismaModels.emailVerificationToken.update({
-        where: { id: tokenId },
-        data: { usedAt: new Date() },
-      }),
-      AuthPrismaModels.user.update({
-        where: { id: userId },
-        data: { status: UserStatus.ACTIVE, emailVerifiedAt: new Date() },
-      }),
-    ]);
+  async markEmailVerified(userId: string) {
+    return AuthPrismaModels.user.update({
+      where: { id: userId },
+      data: {
+        status: UserStatus.ACTIVE,
+        emailVerifiedAt: new Date(),
+        verificationTokenHash: null,
+        verificationExpiresAt: null,
+      },
+    });
   },
 
   async createSession(params: {
@@ -179,25 +176,29 @@ export const authRepository = {
     });
   },
 
-  async createPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date) {
-    return AuthPrismaModels.passwordResetToken.create({
-      data: { userId, tokenHash, expiresAt },
+  async savePasswordResetToken(userId: string, resetTokenHash: string, resetExpiresAt: Date) {
+    return AuthPrismaModels.user.update({
+      where: { id: userId },
+      data: { resetTokenHash, resetExpiresAt },
     });
   },
 
-  async findPasswordResetToken(tokenHash: string) {
-    return AuthPrismaModels.passwordResetToken.findUnique({ where: { tokenHash } });
+  async findByResetTokenHash(resetTokenHash: string) {
+    return AuthPrismaModels.user.findUnique({
+      where: { resetTokenHash },
+      select: { id: true, resetExpiresAt: true },
+    });
   },
 
-  async completePasswordReset(tokenId: string, userId: string, newPasswordHash: string) {
+  async completePasswordReset(userId: string, newPasswordHash: string) {
     return prisma.$transaction([
-      AuthPrismaModels.passwordResetToken.update({
-        where: { id: tokenId },
-        data: { usedAt: new Date() },
-      }),
       AuthPrismaModels.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash },
+        data: {
+          passwordHash: newPasswordHash,
+          resetTokenHash: null,
+          resetExpiresAt: null,
+        },
       }),
       AuthPrismaModels.session.updateMany({
         where: { userId, revokedAt: null },

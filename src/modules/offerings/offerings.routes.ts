@@ -19,6 +19,7 @@ import {
 export const trainerOfferingsRouter = Router();
 trainerOfferingsRouter.use(authorizePermissions(OFFERINGS_CONSTANTS.PERMISSION_TRAINER_MANAGE));
 
+trainerOfferingsRouter.get('/training-config', asyncHandler(offeringsController.getTrainerTrainingConfig));
 trainerOfferingsRouter.get('/modes', asyncHandler(offeringsController.getMyModes));
 trainerOfferingsRouter.put('/modes', validateRequest(upsertModeSettingsSchema), asyncHandler(offeringsController.updateMyModes));
 

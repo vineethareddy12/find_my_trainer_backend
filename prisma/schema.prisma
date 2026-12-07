@@ -46,7 +46,7 @@ enum ProficiencyLevel {
 }
 
 enum ApplicantType {
-  STUDENT
+  INDIVIDUAL
   CORPORATE
 }
 
@@ -179,38 +179,45 @@ enum ReviewModerationStatus {
 // ==========================================
 
 model User {
-  id              String     @id @default(uuid()) @db.Uuid
-  email           String     @unique
-  passwordHash    String     @map("password_hash")
-  fullName        String     @map("full_name")
-  phone           String?
-  status          UserStatus @default(PENDING_VERIFICATION)
-  emailVerifiedAt DateTime?  @map("email_verified_at")
-  lastLoginAt     DateTime?  @map("last_login_at")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  id                    String     @id @default(uuid()) @db.Uuid
+  email                 String     @unique
+  passwordHash          String     @map("password_hash")
+  fullName              String     @map("full_name")
+  phone                 String?
+  roleCode              RoleCode   @default(APPLICANT) @map("role_code")
+  customPermissions     String[]   @default([]) @map("custom_permissions")
+  deniedPermissions     String[]   @default([]) @map("denied_permissions")
+  status                UserStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt       DateTime?  @map("email_verified_at")
+  verificationTokenHash String?    @unique @map("verification_token_hash")
+  verificationExpiresAt DateTime?  @map("verification_expires_at")
+  resetTokenHash        String?    @unique @map("reset_token_hash")
+  resetExpiresAt        DateTime?  @map("reset_expires_at")
+  lastLoginAt           DateTime?  @map("last_login_at")
+  createdAt             DateTime   @default(now()) @map("created_at")
+  updatedAt             DateTime   @updatedAt @map("updated_at")
 
-  userRoles               UserRole[]
+  role                    Role                       @relation(fields: [roleCode], references: [code])
   sessions                Session[]
-  emailVerificationTokens EmailVerificationToken[]
-  passwordResetTokens     PasswordResetToken[]
+  adminProfile            AdminProfile?
   trainerProfile          TrainerProfile?
   applicantProfile        ApplicantProfile?
-  trainerReviews          TrainerReview[]          @relation("ApplicantReviews")
-  moderatedReviews        TrainerReview[]          @relation("ReviewModerators")
-  adminAuditLogs          AdminAuditLog[]          @relation("AdminActor")
-  applicantBookings       Booking[]                @relation("ApplicantBookings")
-  bookingAssignmentsMade  BookingAssignment[]      @relation("BookingAssigners")
-  bookingConfirmations    BookingConfirmation[]    @relation("BookingConfirmers")
-  bookingParticipants     BookingParticipant[]     @relation("ParticipantUsers")
-  bookingStatusActions    BookingStatusHistory[]   @relation("BookingHistoryActors")
-  bookingMessages         BookingMessage[]         @relation("BookingMessageSenders")
-  notifications           Notification[]           @relation("UserNotifications")
+  trainerReviews          TrainerReview[]            @relation("ApplicantReviews")
+  moderatedReviews        TrainerReview[]            @relation("ReviewModerators")
+  adminAuditLogs          AdminAuditLog[]            @relation("AdminActor")
+  applicantBookings       Booking[]                  @relation("ApplicantBookings")
+  bookingAssignmentsMade  BookingAssignment[]        @relation("BookingAssigners")
+  bookingConfirmations    BookingConfirmation[]      @relation("BookingConfirmers")
+  bookingParticipants     BookingParticipant[]       @relation("ParticipantUsers")
+  bookingStatusActions    BookingStatusHistory[]     @relation("BookingHistoryActors")
+  bookingMessages         BookingMessage[]           @relation("BookingMessageSenders")
+  notifications           Notification[]             @relation("UserNotifications")
   corporateClients        CorporateClient[]
   corporateRequests       CorporateTrainingRequest[] @relation("CorporateApplicantRequests")
   corporateQuotationsSent CorporateQuotation[]       @relation("CorporateQuotationCreators")
 
   @@index([email])
+  @@index([roleCode])
   @@index([status])
   @@map("users")
 }
@@ -221,11 +228,11 @@ model Role {
   name        String
   description String?
   isSystem    Boolean  @default(true) @map("is_system")
+  permissions String[] @default([])
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  rolePermissions RolePermission[]
-  userRoles       UserRole[]
+  users User[]
 
   @@map("roles")
 }
@@ -238,36 +245,8 @@ model Permission {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  rolePermissions RolePermission[]
-
   @@index([module])
   @@map("permissions")
-}
-
-model RolePermission {
-  id           String   @id @default(uuid()) @db.Uuid
-  roleId       String   @map("role_id") @db.Uuid
-  permissionId String   @map("permission_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at")
-
-  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@unique([roleId, permissionId])
-  @@map("role_permissions")
-}
-
-model UserRole {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  roleId     String   @map("role_id") @db.Uuid
-  assignedAt DateTime @default(now()) @map("assigned_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, roleId])
-  @@map("user_roles")
 }
 
 model Session {
@@ -290,32 +269,18 @@ model Session {
   @@map("sessions")
 }
 
-model EmailVerificationToken {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+model AdminProfile {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @map("user_id") @db.Uuid
+  designation String   @default("Operations Administrator")
+  department  String   @default("Platform Operations")
+  bio         String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
-  @@map("email_verification_tokens")
-}
-
-model PasswordResetToken {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("password_reset_tokens")
+  @@map("admin_profiles")
 }
 
 // ==========================================
@@ -501,7 +466,7 @@ model TrainerDocument {
 model ApplicantProfile {
   id               String        @id @default(uuid()) @db.Uuid
   userId           String        @unique @map("user_id") @db.Uuid
-  applicantType    ApplicantType @default(STUDENT) @map("applicant_type")
+  applicantType    ApplicantType @default(INDIVIDUAL) @map("applicant_type")
   city             String?
   state            String?
   country          String?

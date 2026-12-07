@@ -9,17 +9,12 @@ export const OFFERINGS_CONSTANTS = {
   DEFAULT_CURRENCIES: ['INR', 'USD', 'EUR'] as const,
 
   DEFAULT_CONFIG: {
-    supportedModes: ['ONLINE', 'OFFLINE'] as Array<'ONLINE' | 'OFFLINE'>,
-    defaultPlatforms: ['Zoom', 'Google Meet', 'MS Teams'],
+    supportedModes: [] as string[],
+    defaultPlatforms: [] as string[],
     defaultTimeZone: 'Asia/Kolkata',
-    supportedCurrencies: ['INR', 'USD', 'EUR'],
-    minOfferingPrice: 500,
-    batchPresets: {
-      ONE_TO_ONE: { min: 1, max: 1, editable: false },
-      SMALL_BATCH: { min: 2, max: 5, editable: true },
-      GROUP: { min: 6, max: 20, editable: true },
-      CORPORATE: { min: 5, max: 100, editable: true },
-    },
-    pricingNote: 'Trainers set transparent per-course or per-seat pricing subject to Admin compliance review.',
+    supportedCurrencies: [] as string[],
+    minOfferingPrice: 0,
+    batchPresets: {} as Record<string, { label?: string; min: number; max: number; editable: boolean }>,
+    pricingNote: '',
   },
 } as const;

@@ -1,18 +1,30 @@
-import { Prisma } from '@prisma/client';
+import { Role, User } from '@prisma/client';
+import { resolveEffectivePermissions } from '../../auth/auth.mapper';
 import { AdminUserDto, PlatformSettingDto } from './settings.dto';
 
-type UserWithRoles = Prisma.UserGetPayload<{
-  include: { userRoles: { include: { role: true } } };
-}>;
+export type AdminUserWithRole = User & {
+  role?: Pick<Role, 'code' | 'permissions'> | null;
+};
 
-export function toAdminUserDto(user: UserWithRoles): AdminUserDto {
+export function toAdminUserDto(user: AdminUserWithRole): AdminUserDto {
+  const rolePermissions = user.role?.permissions ?? [];
+  const customPermissions = user.customPermissions ?? [];
+  const deniedPermissions = user.deniedPermissions ?? [];
   return {
     id: user.id,
     email: user.email,
     fullName: user.fullName,
     phone: user.phone,
     status: user.status,
-    roles: user.userRoles.map((ur) => ur.role.code),
+    roles: [user.roleCode],
+    rolePermissions,
+    customPermissions,
+    deniedPermissions,
+    effectivePermissions: resolveEffectivePermissions(
+      rolePermissions,
+      customPermissions,
+      deniedPermissions,
+    ),
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     createdAt: user.createdAt.toISOString(),
   };

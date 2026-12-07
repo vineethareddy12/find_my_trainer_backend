@@ -12,5 +12,6 @@ export function toUserDto(user: UserSummary): UserDto {
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
     createdAt: user.createdAt.toISOString(),
     roles: user.roles,
+    ...(user.adminProfile !== undefined ? { adminProfile: user.adminProfile } : {}),
   };
 }

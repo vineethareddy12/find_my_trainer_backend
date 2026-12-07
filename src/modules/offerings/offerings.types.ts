@@ -1,18 +1,19 @@
 import { TrainingMode, TrainingType } from '@prisma/client';
 
 export interface BatchPresetConfig {
+  label?: string;
   min: number;
   max: number;
   editable: boolean;
 }
 
 export interface PlatformTrainingConfig {
-  supportedModes: Array<'ONLINE' | 'OFFLINE'>;
+  supportedModes: string[];
   defaultPlatforms: string[];
   defaultTimeZone: string;
   supportedCurrencies: string[];
   minOfferingPrice: number;
-  batchPresets: Record<TrainingType, BatchPresetConfig>;
+  batchPresets: Record<string, BatchPresetConfig>;
   pricingNote: string;
 }
 

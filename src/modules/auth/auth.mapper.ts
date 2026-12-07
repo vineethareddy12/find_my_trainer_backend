@@ -1,14 +1,24 @@
 import { AuthLoginResponseDto, AuthRegisterResponseDto, AuthUserDto } from './auth.dto';
 import { AuthUserModel, PrismaUserWithRbac } from './auth.model';
 
+export function resolveEffectivePermissions(
+  rolePermissions: string[] = [],
+  customPermissions: string[] = [],
+  deniedPermissions: string[] = [],
+): string[] {
+  const denied = new Set(deniedPermissions);
+  return Array.from(new Set([...rolePermissions, ...customPermissions])).filter(
+    (code) => !denied.has(code),
+  );
+}
+
 export function extractAuthUserModel(user: PrismaUserWithRbac): AuthUserModel {
-  const roles = user.userRoles.map((ur) => ur.role.code);
-  const permSet = new Set<string>();
-  for (const ur of user.userRoles) {
-    for (const rp of ur.role.rolePermissions) {
-      permSet.add(rp.permission.code);
-    }
-  }
+  const roles = [user.role.code];
+  const permissions = resolveEffectivePermissions(
+    user.role.permissions,
+    user.customPermissions,
+    user.deniedPermissions,
+  );
   return {
     id: user.id,
     email: user.email,
@@ -17,7 +27,7 @@ export function extractAuthUserModel(user: PrismaUserWithRbac): AuthUserModel {
     status: user.status,
     emailVerifiedAt: user.emailVerifiedAt,
     roles,
-    permissions: Array.from(permSet),
+    permissions,
   };
 }
 

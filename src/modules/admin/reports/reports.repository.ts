@@ -54,7 +54,7 @@ export const reportsRepository = {
       }),
       ReportsPrismaModels.applicantProfile.count(),
       ReportsPrismaModels.applicantProfile.count({
-        where: { applicantType: ApplicantType.STUDENT },
+        where: { applicantType: ApplicantType.INDIVIDUAL },
       }),
       ReportsPrismaModels.applicantProfile.count({
         where: { applicantType: ApplicantType.CORPORATE },
