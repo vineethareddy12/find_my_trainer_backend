@@ -2,7 +2,7 @@ import { ApprovalStatus, SlotStatus } from '@prisma/client';
 import { parseUtcDateOnly } from '../../../common/utils/timezone.utils';
 import { recalculateProfileCompletion } from '../trainer.shared';
 import { TrainerDashboardPrismaModels } from './dashboard.model';
-import { TrainerDashboardSummaryRecord } from './dashboard.types';
+import { SaveTrainerOnboardingPreferencesInput, TrainerDashboardSummaryRecord } from './dashboard.types';
 
 export const trainerDashboardRepository = {
   async findSummaryByUserId(userId: string): Promise<TrainerDashboardSummaryRecord | null> {
@@ -23,6 +23,13 @@ export const trainerDashboardRepository = {
         photoUrl: true,
         languages: true,
         primaryExpertise: true,
+        onboardingPopupDone: true,
+        expectedFee: true,
+        expectedCurrency: true,
+        preferredModes: true,
+        preferredBatches: true,
+        availableFromMonth: true,
+        availableToMonth: true,
         _count: {
           select: { experiences: true, certifications: true, documents: true },
         },
@@ -105,6 +112,37 @@ export const trainerDashboardRepository = {
       activeRulesCount,
       upcomingSlotsCount,
       profileDetailsComplete,
+      onboardingPopupDone: profile.onboardingPopupDone,
+      expectedFee: profile.expectedFee !== null ? Number(profile.expectedFee) : null,
+      expectedCurrency: profile.expectedCurrency,
+      preferredModes: profile.preferredModes,
+      preferredBatches: profile.preferredBatches,
+      availableFromMonth: profile.availableFromMonth,
+      availableToMonth: profile.availableToMonth,
     };
+  },
+
+  async saveOnboardingPreferences(userId: string, input: SaveTrainerOnboardingPreferencesInput) {
+    return TrainerDashboardPrismaModels.trainerProfile.update({
+      where: { userId },
+      data: {
+        expectedFee: input.expectedFee,
+        expectedCurrency: input.expectedCurrency,
+        preferredModes: input.preferredModes,
+        preferredBatches: input.preferredBatches,
+        availableFromMonth: input.availableFromMonth,
+        availableToMonth: input.availableToMonth,
+        onboardingPopupDone: true,
+      },
+      select: {
+        onboardingPopupDone: true,
+        expectedFee: true,
+        expectedCurrency: true,
+        preferredModes: true,
+        preferredBatches: true,
+        availableFromMonth: true,
+        availableToMonth: true,
+      },
+    });
   },
 };

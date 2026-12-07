@@ -3,7 +3,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../../common/e
 import {
   getTrainerProfileOrThrow,
   recalculateProfileCompletion,
-  requireApprovedTrainerAccount,
+  requireEditableTrainerAccount,
 } from '../trainer.shared';
 import { trainerSkillsRepository } from './skills.repository';
 
@@ -38,7 +38,7 @@ export const trainerSkillsService = {
     },
   ) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const catalogSkill = await trainerSkillsRepository.findSkillCatalogById(payload.skillId);
     if (!catalogSkill || !catalogSkill.isActive) {
@@ -66,7 +66,7 @@ export const trainerSkillsService = {
     },
   ) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const existing = await trainerSkillsRepository.findOwned(id, profile.id);
     if (!existing) throw new NotFoundError('Trainer skill not found');
@@ -77,7 +77,7 @@ export const trainerSkillsService = {
 
   async remove(userId: string, id: string) {
     const profile = await getTrainerProfileOrThrow(userId);
-    requireApprovedTrainerAccount(profile.accountStatus);
+    requireEditableTrainerAccount(profile.accountStatus);
 
     const existing = await trainerSkillsRepository.findOwned(id, profile.id);
     if (!existing) throw new NotFoundError('Trainer skill not found');

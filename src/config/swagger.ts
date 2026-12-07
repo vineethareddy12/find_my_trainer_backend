@@ -37,6 +37,22 @@ const options: swaggerJsdoc.Options = {
         name: '5. Admin - Platform Settings & Audit Logs (ADMIN Only)',
         description: 'Edit global platform governance settings and review immutable Admin audit logs [Access: ADMIN]',
       },
+      {
+        name: '6. Skills & Categories (Public & ADMIN)',
+        description: 'Public active skills catalog and Admin CRUD management for skill categories and skills',
+      },
+      {
+        name: '7. Public Inquiries & Admin Follow-Up',
+        description: 'Public contact & trainer booking lead capture, plus Admin follow-up management',
+      },
+      {
+        name: '8. Trainer Onboarding & Skills (TRAINER Only)',
+        description: 'Trainer dashboard, immediate onboarding preferences popup, and own skills management [Access: TRAINER]',
+      },
+      {
+        name: '9. Training Management Config (ADMIN & TRAINER)',
+        description: 'Platform delivery modes, meeting tools, batch sizes, and pricing configuration',
+      },
     ],
     components: {
       securitySchemes: {

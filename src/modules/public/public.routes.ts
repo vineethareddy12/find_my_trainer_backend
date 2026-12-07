@@ -33,6 +33,27 @@ publicRouter.get(
 
 publicRouter.get('/skills', asyncHandler(publicController.listSkills));
 
+/**
+ * @openapi
+ * /public/contact:
+ *   post:
+ *     tags: ["7. Public Inquiries & Admin Follow-Up"]
+ *     summary: "[Public] Submit general contact inquiry"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, email, phone, subject, message]
+ *             properties:
+ *               name: { type: string }
+ *               email: { type: string, format: email }
+ *               phone: { type: string }
+ *               subject: { type: string }
+ *               message: { type: string }
+ *     responses: { 201: { description: Inquiry received } }
+ */
 publicRouter.post(
   '/contact',
   authRateLimiter,
@@ -40,6 +61,32 @@ publicRouter.post(
   asyncHandler(publicController.submitContact),
 );
 
+/**
+ * @openapi
+ * /public/trainer-inquiry:
+ *   post:
+ *     tags: ["7. Public Inquiries & Admin Follow-Up"]
+ *     summary: "[Public] Submit immediate trainer booking lead inquiry"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, email, phone]
+ *             properties:
+ *               name: { type: string }
+ *               email: { type: string, format: email }
+ *               phone: { type: string }
+ *               trainerProfileId: { type: string, format: uuid }
+ *               trainerName: { type: string }
+ *               skillName: { type: string }
+ *               offeringTitle: { type: string }
+ *               preferredMode: { type: string }
+ *               preferredDate: { type: string }
+ *               message: { type: string }
+ *     responses: { 201: { description: Trainer booking inquiry received } }
+ */
 publicRouter.post(
   '/trainer-inquiry',
   authRateLimiter,

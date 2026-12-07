@@ -19,6 +19,15 @@ import {
 export const trainerOfferingsRouter = Router();
 trainerOfferingsRouter.use(authorizePermissions(OFFERINGS_CONSTANTS.PERMISSION_TRAINER_MANAGE));
 
+/**
+ * @openapi
+ * /trainer/training-config:
+ *   get:
+ *     tags: ["9. Training Management Config (ADMIN & TRAINER)"]
+ *     summary: "[TRAINER Only] Fetch Admin-configured delivery modes, platforms, currencies & batch presets"
+ *     security: [{ bearerAuth: [] }]
+ *     responses: { 200: { description: Platform training configuration } }
+ */
 trainerOfferingsRouter.get('/training-config', asyncHandler(offeringsController.getTrainerTrainingConfig));
 trainerOfferingsRouter.get('/modes', asyncHandler(offeringsController.getMyModes));
 trainerOfferingsRouter.put('/modes', validateRequest(upsertModeSettingsSchema), asyncHandler(offeringsController.updateMyModes));
@@ -35,5 +44,19 @@ adminOfferingsRouter.use(authorizePermissions(OFFERINGS_CONSTANTS.PERMISSION_ADM
 adminOfferingsRouter.get('/offerings', validateRequest(adminListOfferingsQuerySchema), asyncHandler(offeringsController.listAdminOfferings));
 adminOfferingsRouter.patch('/offerings/:id/compliance', validateRequest(adminComplianceToggleSchema), asyncHandler(offeringsController.setAdminCompliance));
 adminOfferingsRouter.patch('/offerings/:id/pricing', validateRequest(adminOfferingPricingSchema), asyncHandler(offeringsController.setAdminPricing));
+/**
+ * @openapi
+ * /admin/training-config:
+ *   get:
+ *     tags: ["9. Training Management Config (ADMIN & TRAINER)"]
+ *     summary: "[ADMIN Only] Fetch platform training configuration and category adoption summary"
+ *     security: [{ bearerAuth: [] }]
+ *     responses: { 200: { description: Admin training configuration } }
+ *   put:
+ *     tags: ["9. Training Management Config (ADMIN & TRAINER)"]
+ *     summary: "[ADMIN Only] Update platform training modes, platforms, batch sizes & pricing rules"
+ *     security: [{ bearerAuth: [] }]
+ *     responses: { 200: { description: Training configuration saved } }
+ */
 adminOfferingsRouter.get('/training-config', asyncHandler(offeringsController.getAdminTrainingConfig));
 adminOfferingsRouter.put('/training-config', validateRequest(updateTrainingConfigSchema), asyncHandler(offeringsController.updateAdminTrainingConfig));

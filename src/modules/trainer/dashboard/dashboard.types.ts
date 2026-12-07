@@ -20,4 +20,20 @@ export interface TrainerDashboardSummaryRecord {
   activeRulesCount: number;
   upcomingSlotsCount: number;
   profileDetailsComplete: boolean;
+  onboardingPopupDone: boolean;
+  expectedFee: number | null;
+  expectedCurrency: string;
+  preferredModes: string[];
+  preferredBatches: string[];
+  availableFromMonth: string | null;
+  availableToMonth: string | null;
+}
+
+export interface SaveTrainerOnboardingPreferencesInput {
+  expectedFee: number;
+  expectedCurrency: string;
+  preferredModes: string[];
+  preferredBatches: string[];
+  availableFromMonth: string;
+  availableToMonth: string;
 }

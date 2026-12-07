@@ -312,6 +312,14 @@ model TrainerProfile {
   updatedAt             DateTime             @updatedAt @map("updated_at")
 
   user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expectedFee         Decimal?               @db.Decimal(10, 2) @map("expected_fee")
+  expectedCurrency    String                 @default("INR") @map("expected_currency")
+  preferredModes      String[]               @default([]) @map("preferred_modes")
+  preferredBatches    String[]               @default([]) @map("preferred_batches")
+  availableFromMonth  String?                @map("available_from_month")
+  availableToMonth    String?                @map("available_to_month")
+  onboardingPopupDone Boolean                @default(false) @map("onboarding_popup_done")
+
   skills            TrainerSkill[]
   experiences       TrainerExperience[]
   certifications    TrainerCertification[]

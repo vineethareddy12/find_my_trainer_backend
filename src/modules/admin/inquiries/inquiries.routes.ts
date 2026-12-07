@@ -29,6 +29,25 @@ const updateInquirySchema = z.object({
 export const adminInquiriesRouter = Router();
 adminInquiriesRouter.use('/inquiries', authorizePermissions('admin.bookings.view'));
 
+/**
+ * @openapi
+ * /admin/inquiries:
+ *   get:
+ *     tags: ["7. Public Inquiries & Admin Follow-Up"]
+ *     summary: "[ADMIN Only] List and filter public website inquiries"
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: query
+ *         name: source
+ *         schema: { type: string, enum: [ALL, TRAINER_BOOKING, CONTACT_PAGE] }
+ *       - in: query
+ *         name: status
+ *         schema: { type: string, enum: [ALL, NEW, CONTACTED, CONVERTED, ARCHIVED] }
+ *       - in: query
+ *         name: search
+ *         schema: { type: string }
+ *     responses: { 200: { description: Paginated public inquiries } }
+ */
 adminInquiriesRouter.get(
   '/inquiries',
   validateRequest(listInquiriesQuerySchema),
@@ -82,6 +101,30 @@ adminInquiriesRouter.get(
   }),
 );
 
+/**
+ * @openapi
+ * /admin/inquiries/{id}:
+ *   patch:
+ *     tags: ["7. Public Inquiries & Admin Follow-Up"]
+ *     summary: "[ADMIN Only] Update public inquiry follow-up status and notes"
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [status]
+ *             properties:
+ *               status: { type: string, enum: [NEW, CONTACTED, CONVERTED, ARCHIVED] }
+ *               adminNotes: { type: string }
+ *     responses: { 200: { description: Inquiry updated } }
+ */
 adminInquiriesRouter.patch(
   '/inquiries/:id',
   validateRequest(updateInquirySchema),

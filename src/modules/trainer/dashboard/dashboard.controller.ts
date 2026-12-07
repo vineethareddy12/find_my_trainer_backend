@@ -7,5 +7,10 @@ export const trainerDashboardController = {
     const data = await trainerDashboardService.getSummary(req.user!.id);
     return sendSuccess(res, data, 'Trainer dashboard summary fetched');
   },
+
+  async saveOnboardingPreferences(req: Request, res: Response) {
+    const data = await trainerDashboardService.saveOnboardingPreferences(req.user!.id, req.body);
+    return sendSuccess(res, data, 'Onboarding preferences saved');
+  },
 };
 
