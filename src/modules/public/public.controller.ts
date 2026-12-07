@@ -42,4 +42,14 @@ export const publicController = {
     const data = await publicService.submitContact(req.body);
     return sendSuccess(res, data, 'Thank you! Your inquiry has been received.', 201);
   },
+
+  async submitTrainerInquiry(req: Request, res: Response) {
+    const data = await publicService.submitTrainerInquiry(req.body);
+    return sendSuccess(
+      res,
+      data,
+      'Thank you! Our team has received your booking inquiry and will contact you shortly.',
+      201,
+    );
+  },
 };

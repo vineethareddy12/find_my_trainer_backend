@@ -92,11 +92,26 @@ export const createContactInquirySchema = z.object({
   body: z.object({
     name: z.string().trim().min(2, 'Full name is required').max(120),
     email: z.string().trim().email('Valid email address is required').max(180),
-    phone: z.preprocess(
-      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
-      z.string().trim().min(6).max(30).optional(),
-    ),
+    phone: z.string().trim().min(6, 'Valid phone number is required').max(30),
     subject: z.string().trim().min(3, 'Subject is required').max(160),
     message: z.string().trim().min(10, 'Please include at least 10 characters in your message').max(3000),
+  }),
+});
+
+export const createTrainerBookingInquirySchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(2, 'Full name is required').max(120),
+    email: z.string().trim().email('Valid email address is required').max(180),
+    phone: z.string().trim().min(6, 'Valid phone number is required').max(30),
+    trainerProfileId: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().uuid('Invalid trainer ID').optional(),
+    ),
+    trainerName: optionalTrimmedString,
+    skillName: optionalTrimmedString,
+    offeringTitle: optionalTrimmedString,
+    preferredMode: optionalTrimmedString,
+    preferredDate: optionalTrimmedString,
+    message: optionalTrimmedString,
   }),
 });

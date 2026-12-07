@@ -163,9 +163,12 @@ export interface PublicSkillCategoryDto {
 
 export interface ContactInquiryResponseDto {
   id: string;
+  source: string;
   name: string;
   email: string;
+  phone: string | null;
   subject: string;
+  trainerName: string | null;
   status: string;
   createdAt: string;
 }

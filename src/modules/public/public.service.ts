@@ -8,7 +8,12 @@ import {
   toPublicTrainerDetailDto,
 } from './public.mapper';
 import { publicRepository } from './public.repository';
-import { ContactInquiryInput, PublicDemosFilter, PublicTrainersFilter } from './public.types';
+import {
+  ContactInquiryInput,
+  PublicDemosFilter,
+  PublicTrainersFilter,
+  TrainerBookingInquiryInput,
+} from './public.types';
 import { ContactInquiryResponseDto, PublicTrainerCardDto } from './public.dto';
 
 function matchesCityOrLocation(card: PublicTrainerCardDto, needle: string): boolean {
@@ -120,11 +125,77 @@ export const publicService = {
         .catch(() => undefined);
     }
 
+    await publicRepository
+      .notifyAdminsOfPublicInquiry(
+        `New Contact Inquiry from ${input.name}`,
+        `${input.subject} (${input.email})`,
+      )
+      .catch(() => undefined);
+
     return {
       id: created.id,
+      source: created.source,
       name: created.name,
       email: created.email,
+      phone: created.phone,
       subject: created.subject,
+      trainerName: created.trainerName,
+      status: created.status,
+      createdAt: created.createdAt.toISOString(),
+    };
+  },
+
+  async submitTrainerInquiry(input: TrainerBookingInquiryInput): Promise<ContactInquiryResponseDto> {
+    const officialName = input.trainerProfileId
+      ? await publicRepository.findPublishedTrainerNameById(input.trainerProfileId)
+      : null;
+    const resolvedTrainerName = officialName || input.trainerName || 'Selected Trainer';
+    const subject = `Trainer Booking Inquiry: ${resolvedTrainerName}`;
+    const messageText =
+      input.message?.trim() ||
+      `Visitor requested booking information for ${resolvedTrainerName}${input.skillName ? ` (${input.skillName})` : ''}.`;
+
+    const created = await publicRepository.createContactInquiry({
+      source: 'TRAINER_BOOKING',
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      subject,
+      message: messageText,
+      trainerProfileId: input.trainerProfileId,
+      trainerName: resolvedTrainerName,
+      skillName: input.skillName,
+      offeringTitle: input.offeringTitle,
+      preferredMode: input.preferredMode,
+      preferredDate: input.preferredDate,
+    });
+
+    if (env.EMAIL_FROM) {
+      await emailService
+        .send({
+          to: env.EMAIL_FROM,
+          subject: `[Find My Trainer Booking Lead] ${resolvedTrainerName}`,
+          html: `<p><strong>Lead:</strong> ${input.name} (${input.email} • ${input.phone})</p><p><strong>Trainer:</strong> ${resolvedTrainerName}</p>${input.offeringTitle ? `<p><strong>Offering:</strong> ${input.offeringTitle}</p>` : ''}${input.skillName ? `<p><strong>Skill:</strong> ${input.skillName}</p>` : ''}${input.preferredMode ? `<p><strong>Mode:</strong> ${input.preferredMode}</p>` : ''}${input.preferredDate ? `<p><strong>Preferred Date:</strong> ${input.preferredDate}</p>` : ''}<p>${messageText}</p>`,
+          text: `Lead: ${input.name} (${input.email} | ${input.phone})\nTrainer: ${resolvedTrainerName}\n${messageText}`,
+        })
+        .catch(() => undefined);
+    }
+
+    await publicRepository
+      .notifyAdminsOfPublicInquiry(
+        `New Trainer Booking Inquiry: ${resolvedTrainerName}`,
+        `${input.name} (${input.phone} • ${input.email}) wants to book ${resolvedTrainerName}.`,
+      )
+      .catch(() => undefined);
+
+    return {
+      id: created.id,
+      source: created.source,
+      name: created.name,
+      email: created.email,
+      phone: created.phone,
+      subject: created.subject,
+      trainerName: created.trainerName,
       status: created.status,
       createdAt: created.createdAt.toISOString(),
     };

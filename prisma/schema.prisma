@@ -710,17 +710,26 @@ model TrainerReview {
 }
 
 model ContactInquiry {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  email     String
-  phone     String?
-  subject   String
-  message   String
-  status    String   @default("NEW")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id               String   @id @default(uuid()) @db.Uuid
+  source           String   @default("CONTACT_PAGE")
+  name             String
+  email            String
+  phone            String?
+  subject          String
+  message          String
+  trainerProfileId String?  @map("trainer_profile_id") @db.Uuid
+  trainerName      String?  @map("trainer_name")
+  skillName        String?  @map("skill_name")
+  offeringTitle    String?  @map("offering_title")
+  preferredMode    String?  @map("preferred_mode")
+  preferredDate    String?  @map("preferred_date")
+  adminNotes       String?  @map("admin_notes")
+  status           String   @default("NEW")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@index([status, createdAt])
+  @@index([source, createdAt])
   @@map("contact_inquiries")
 }
 

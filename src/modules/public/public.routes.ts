@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../middleware/asyncHandler';
+import { authRateLimiter } from '../../middleware/rateLimiter';
 import { validateRequest } from '../../middleware/validateRequest';
 import { publicController } from './public.controller';
 import {
   createContactInquirySchema,
+  createTrainerBookingInquirySchema,
   listPublicDemosSchema,
   listPublicTrainersSchema,
   publicTrainerParamSchema,
@@ -33,6 +35,14 @@ publicRouter.get('/skills', asyncHandler(publicController.listSkills));
 
 publicRouter.post(
   '/contact',
+  authRateLimiter,
   validateRequest(createContactInquirySchema),
   asyncHandler(publicController.submitContact),
+);
+
+publicRouter.post(
+  '/trainer-inquiry',
+  authRateLimiter,
+  validateRequest(createTrainerBookingInquirySchema),
+  asyncHandler(publicController.submitTrainerInquiry),
 );

@@ -36,9 +36,29 @@ export interface PublicDemosFilter {
 }
 
 export interface ContactInquiryInput {
+  source?: string;
   name: string;
   email: string;
   phone?: string;
   subject: string;
   message: string;
+  trainerProfileId?: string;
+  trainerName?: string;
+  skillName?: string;
+  offeringTitle?: string;
+  preferredMode?: string;
+  preferredDate?: string;
+}
+
+export interface TrainerBookingInquiryInput {
+  name: string;
+  email: string;
+  phone: string;
+  trainerProfileId?: string;
+  trainerName?: string;
+  skillName?: string;
+  offeringTitle?: string;
+  preferredMode?: string;
+  preferredDate?: string;
+  message?: string;
 }

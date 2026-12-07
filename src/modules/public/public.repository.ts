@@ -320,12 +320,44 @@ export const publicRepository = {
   async createContactInquiry(input: ContactInquiryInput) {
     return PublicPrismaModels.contactInquiry.create({
       data: {
+        source: input.source ?? 'CONTACT_PAGE',
         name: input.name,
         email: input.email,
         phone: input.phone,
         subject: input.subject,
         message: input.message,
+        trainerProfileId: input.trainerProfileId,
+        trainerName: input.trainerName,
+        skillName: input.skillName,
+        offeringTitle: input.offeringTitle,
+        preferredMode: input.preferredMode,
+        preferredDate: input.preferredDate,
       },
+    });
+  },
+
+  async findPublishedTrainerNameById(trainerProfileId: string): Promise<string | null> {
+    const profile = await PublicPrismaModels.trainerProfile.findFirst({
+      where: { id: trainerProfileId, isPublished: true },
+      select: { user: { select: { fullName: true } } },
+    });
+    return profile?.user.fullName ?? null;
+  },
+
+  async notifyAdminsOfPublicInquiry(title: string, message: string) {
+    const admins = await prisma.user.findMany({
+      where: { roleCode: 'ADMIN', status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (admins.length === 0) return;
+    await prisma.notification.createMany({
+      data: admins.map((a) => ({
+        userId: a.id,
+        type: 'GENERAL',
+        title,
+        message,
+        link: '/admin/inquiries',
+      })),
     });
   },
 };
